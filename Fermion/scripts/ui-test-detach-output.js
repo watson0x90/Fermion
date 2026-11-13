@@ -19,6 +19,8 @@ const emit = (win, level, text) =>
 (async () => {
   let app;
   let step = 'launch';
+  // A click that closes the window it is made in may be told the window has gone instead of that it worked.
+  const closingClick = (page, selector) => page.click(selector).catch((e) => { if (!/has been closed/.test(String(e))) throw e; });
   try {
     app = await electron.launch({
       executablePath: electronPath,
@@ -95,7 +97,7 @@ const emit = (win, level, text) =>
     // ---- dock (from the detached window's own button) ----
     await Promise.all([
       out.waitForEvent('close', { timeout: 15000 }),
-      out.click('[data-testid="dock-output"]'),
+      closingClick(out, '[data-testid="dock-output"]'),
     ]);
     await main.waitForFunction(() => !document.querySelector('[data-testid="app-root"]').classList.contains('output-detached'), { timeout: 15000 });
     await main.waitForFunction(() => document.querySelector('[data-testid="output-pane"]').getBoundingClientRect().width > 0, { timeout: 15000 });
@@ -129,8 +131,7 @@ const emit = (win, level, text) =>
     // Closing via the window's own close button docks as well.
     await Promise.all([
       out2.waitForEvent('close', { timeout: 15000 }),
-      // The click closes the window it is made in, and may be told so instead of that it worked.
-      out2.click('[data-testid="win-close"]').catch((e) => { if (!/has been closed/.test(String(e))) throw e; }),
+      closingClick(out2, '[data-testid="win-close"]'),
     ]);
     await main.waitForFunction(() => !document.querySelector('[data-testid="app-root"]').classList.contains('output-detached'), { timeout: 15000 });
 
@@ -151,7 +152,7 @@ const emit = (win, level, text) =>
       await o.click('[data-testid="clear-output"]');
       await o.waitForFunction(() => window.__fermion.terminal.getText() === '', { timeout: 15000 });
       await main.waitForFunction(() => window.__fermion.terminal.getText() === '', { timeout: 15000 });
-      await Promise.all([o.waitForEvent('close', { timeout: 15000 }), o.click('[data-testid="dock-output"]')]);
+      await Promise.all([o.waitForEvent('close', { timeout: 15000 }), closingClick(o, '[data-testid="dock-output"]')]);
       await main.waitForFunction(() => !document.querySelector('[data-testid="app-root"]').classList.contains('output-detached'), { timeout: 15000 });
     }
 
