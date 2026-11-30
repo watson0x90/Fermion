@@ -111,6 +111,57 @@ namespace FermionDotNet
             catch { return "?"; }
         }
 
+        // statics|<assembly>|<type> -> one line per static field/property read on
+        // demand:  name | field|property | declaredType | value
+        // Simple values (strings, numbers, bool, char, enum, decimal) are shown
+        // as text; other objects are shown as {TypeName}. The value is the last
+        // field, so a '|' inside it is preserved; newlines are flattened.
+        private static string Statics(string asmName, string typeName)
+        {
+            var asm = FindAssembly(asmName);
+            if (asm == null) return "error|assembly not found: " + asmName;
+            Type type = null;
+            try { type = asm.GetType(typeName, false); } catch { }
+            if (type == null) return "error|type not found: " + typeName;
+            var sb = new StringBuilder();
+            foreach (var f in type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            {
+                try
+                {
+                    if (f.GetCustomAttributes(typeof(CompilerGeneratedAttribute), false).Length > 0) continue;
+                    sb.Append(f.Name).Append("|field|").Append(TypeName(f.FieldType)).Append('|').Append(Describe(f.GetValue(null))).Append('\n');
+                }
+                catch (Exception e) { sb.Append(f.Name).Append("|field|").Append(TypeName(f.FieldType)).Append("|(unreadable: ").Append(Clean(e.Message)).Append(")\n"); }
+            }
+            foreach (var p in type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            {
+                try
+                {
+                    if (!p.CanRead || p.GetMethod == null || p.GetIndexParameters().Length != 0) continue;
+                    sb.Append(p.Name).Append("|property|").Append(TypeName(p.PropertyType)).Append('|').Append(Describe(p.GetValue(null))).Append('\n');
+                }
+                catch (Exception e) { sb.Append(p.Name).Append("|property|").Append(TypeName(p.PropertyType)).Append("|(unreadable: ").Append(Clean(e.Message)).Append(")\n"); }
+            }
+            return sb.ToString();
+        }
+
+        // A display string for a value. Simple types are shown as text; anything
+        // else is shown as its runtime type name so no arbitrary ToString runs.
+        private static string Describe(object v)
+        {
+            if (v == null) return "null";
+            Type t = v.GetType();
+            if (v is string) return Clean((string)v);
+            if (t.IsPrimitive || t.IsEnum || v is decimal || v is DateTime) return Clean(v.ToString());
+            return "{" + TypeName(t) + "}";
+        }
+
+        private static string Clean(string s)
+        {
+            if (s == null) return "";
+            return s.Replace('\r', ' ').Replace('\n', ' ');
+        }
+
         private static IntPtr Query(IntPtr request)
         {
             string text;
@@ -151,6 +202,8 @@ namespace FermionDotNet
                     return Methods(Arg(req, bar, 1), Arg(req, bar, 2));
                 case "resolve":
                     return Resolve(Arg(req, bar, 1), Arg(req, bar, 2), Arg(req, bar, 3));
+                case "statics":
+                    return Statics(Arg(req, bar, 1), Arg(req, bar, 2));
                 default:
                     return "error|unknown request: " + verb;
             }

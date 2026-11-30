@@ -167,6 +167,19 @@ test('types() and methods() build the request and parse the reply', () => {
   assert.deepEqual(m.items[0], { name: 'Hello', isStatic: false, signature: 'System.String Hello(System.String)', token: 100663297 });
 });
 
+test('statics() parses fields and properties, keeping a value that contains a bar', () => {
+  const { api } = loadCoreCtx({
+    ping: PING,
+    'statics|App|App.Config': 'Max|field|System.Int32|100\nName|property|System.String|a|b\nBuf|field|System.Byte[]|{System.Byte[]}\n',
+  });
+  api.load('d.dll', 'r.json');
+  const r = j(api.statics('App', 'App.Config'));
+  assert.equal(r.total, 3);
+  assert.deepEqual(r.items[0], { name: 'Max', kind: 'field', typeName: 'System.Int32', value: '100' });
+  assert.deepEqual(r.items[1], { name: 'Name', kind: 'property', typeName: 'System.String', value: 'a|b' });
+  assert.equal(r.items[2].value, '{System.Byte[]}');
+});
+
 test('a helper error reply from types() throws', () => {
   const { api } = loadCoreCtx({ ping: PING, 'types|Nope': 'error|assembly not found: Nope' });
   api.load('d.dll', 'r.json');

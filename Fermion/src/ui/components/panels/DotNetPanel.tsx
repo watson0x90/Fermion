@@ -11,7 +11,9 @@ interface RuntimeInfo { runtime: Runtime; module: string | null; path: string | 
 interface Assembly { name: string; fullName: string; location: string; }
 interface TypeRow { fullName: string; methods: number }
 interface MethodRow { name: string; isStatic: boolean; signature: string; token: number }
+interface StaticRow { name: string; kind: string; typeName: string; value: string }
 type Level = 'assemblies' | 'types' | 'methods';
+type MView = 'methods' | 'statics';
 
 type Val = string | number | boolean | null;
 interface Hooked { id: string; label: string; isStatic: boolean; count: number }
@@ -52,6 +54,8 @@ export function DotNetPanel() {
   const [types, setTypes] = useState<TypeRow[]>([]);
   const [methods, setMethods] = useState<MethodRow[]>([]);
   const [level, setLevel] = useState<Level>('assemblies');
+  const [mview, setMview] = useState<MView>('methods');
+  const [statics, setStatics] = useState<StaticRow[]>([]);
   const [selAsm, setSelAsm] = useState('');
   const [selType, setSelType] = useState('');
   const [filter, setFilter] = useState('');
@@ -97,8 +101,15 @@ export function DotNetPanel() {
   const openType = useCallback((fullName: string) => run(async () => {
     const dotnet = api(); if (!dotnet) return;
     setMethods((await dotnet.methods(selAsm, fullName))?.items || []);
+    setStatics([]); setMview('methods');
     setSelType(fullName); setLevel('methods'); setFilter('');
   }), [run, selAsm]);
+
+  const showStatics = useCallback(() => run(async () => {
+    setMview('statics'); setFilter('');
+    const dotnet = api(); if (!dotnet) return;
+    setStatics((await dotnet.statics(selAsm, selType))?.items || []);
+  }), [run, selAsm, selType]);
 
   const back = useCallback(() => {
     setFilter('');
@@ -150,6 +161,7 @@ export function DotNetPanel() {
   const shownAsm = useMemo(() => !q ? assemblies : assemblies.filter((a) => a.name.toLowerCase().includes(q) || a.location.toLowerCase().includes(q)), [assemblies, q]);
   const shownTypes = useMemo(() => !q ? types : types.filter((t) => t.fullName.toLowerCase().includes(q)), [types, q]);
   const shownMethods = useMemo(() => !q ? methods : methods.filter((m) => m.name.toLowerCase().includes(q) || m.signature.toLowerCase().includes(q)), [methods, q]);
+  const shownStatics = useMemo(() => !q ? statics : statics.filter((s) => s.name.toLowerCase().includes(q) || s.value.toLowerCase().includes(q)), [statics, q]);
 
   const isDotnet = !!info && info.runtime !== 'none';
 
@@ -186,8 +198,14 @@ export function DotNetPanel() {
           <span className="dotnet-crumb" data-testid="dotnet-crumb">
             {level === 'assemblies' && `Assemblies (${assemblies.length.toLocaleString()})`}
             {level === 'types' && `${selAsm} — types (${types.length.toLocaleString()})`}
-            {level === 'methods' && `${selType} — methods (${methods.length.toLocaleString()})`}
+            {level === 'methods' && selType}
           </span>
+          {level === 'methods' && (
+            <span className="dotnet-seg" role="tablist">
+              <button role="tab" aria-selected={mview === 'methods'} className={'dotnet-segbtn' + (mview === 'methods' ? ' on' : '')} data-testid="dotnet-view-methods" onClick={() => setMview('methods')}>Methods</button>
+              <button role="tab" aria-selected={mview === 'statics'} className={'dotnet-segbtn' + (mview === 'statics' ? ' on' : '')} data-testid="dotnet-view-statics" onClick={() => void showStatics()}>Statics</button>
+            </span>
+          )}
           <span className="grow" />
           <input className="mini" data-testid="dotnet-filter" placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
@@ -213,7 +231,7 @@ export function DotNetPanel() {
               </button>
             )))}
 
-          {level === 'methods' && (shownMethods.length === 0
+          {level === 'methods' && mview === 'methods' && (shownMethods.length === 0
             ? <div className="dotnet-empty">{methods.length === 0 ? 'This type has no listable methods.' : 'No methods match the filter.'}</div>
             : shownMethods.map((m) => (
               <div className="dotnet-row dotnet-method" key={m.token} title={m.signature}>
@@ -223,6 +241,16 @@ export function DotNetPanel() {
                   <Icon name="hook" size={12} />Hook
                 </button>
                 <span className="dotnet-method-sig">{m.signature}</span>
+              </div>
+            )))}
+
+          {level === 'methods' && mview === 'statics' && (shownStatics.length === 0
+            ? <div className="dotnet-empty">{statics.length === 0 ? 'This type has no readable static fields or properties.' : 'No static members match the filter.'}</div>
+            : shownStatics.map((s) => (
+              <div className="dotnet-row dotnet-static" key={s.kind + ':' + s.name} title={`${s.typeName} ${s.name}`}>
+                <span className="dotnet-static-name">{s.name}</span>
+                <span className="dotnet-static-value">{s.value}</span>
+                <span className="dotnet-static-type">{s.kind === 'property' ? 'prop' : 'field'} · {s.typeName}</span>
               </div>
             )))}
         </div>

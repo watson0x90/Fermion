@@ -846,6 +846,7 @@ class FridaService extends EventEmitter {
 	async dotnetAssemblies() { return this._dotnet('assemblies'); }
 	async dotnetTypes(assembly) { return this._dotnet('types', checkDotnetName(assembly, 'assembly')); }
 	async dotnetMethods(assembly, type) { return this._dotnet('methods', checkDotnetName(assembly, 'assembly'), checkDotnetName(type, 'type')); }
+	async dotnetStatics(assembly, type) { return this._dotnet('statics', checkDotnetName(assembly, 'assembly'), checkDotnetName(type, 'type')); }
 	// Hook a method by its metadata token. Placing the hook changes the target
 	// (an interceptor on the method's native entry). dotnetHits polls the calls.
 	async dotnetHook(assembly, type, token) {

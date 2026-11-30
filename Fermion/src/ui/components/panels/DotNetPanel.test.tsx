@@ -24,6 +24,10 @@ function setup({ attached = true, active = true, runtime = { runtime: 'core', mo
     assemblies: vi.fn(async () => assemblies),
     types: vi.fn(async () => TYPES),
     methods: vi.fn(async () => METHODS),
+    statics: vi.fn(async () => ({ items: [
+      { name: 'Count', kind: 'field', typeName: 'System.Int32', value: '7' },
+      { name: 'Name', kind: 'property', typeName: 'System.String', value: 'fermion' },
+    ], total: 2 })),
     hook: vi.fn(async (_a: string, _t: string, token: number) => ({ id: 'dn-' + token, address: '0x1000', isStatic: token === 100663298, returnType: 'System.String', params: ['System.String'] })),
     unhook: vi.fn(async () => ({ removed: true })),
     hits: vi.fn(async () => ({ items: [], counts: {}, active: 0 })),
@@ -139,6 +143,22 @@ test('hooking a method lists it under Hooked and streams decoded calls', async (
   await waitFor(() => expect(hooks).toHaveTextContent('App.Greeter.Hello'));
   await waitFor(() => expect(hooks).toHaveTextContent('3 calls'));
   await waitFor(() => expect(screen.getByTestId('dotnet-calls')).toHaveTextContent('(frida) → hi frida'));
+});
+
+test('the Statics toggle reads and shows static field/property values', async () => {
+  await drillToMethods();
+  expect(dotnet.statics).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('dotnet-view-statics'));
+  await waitFor(() => expect(dotnet.statics).toHaveBeenCalledWith('TargetCore', 'App.Greeter'));
+  const list = await screen.findByTestId('dotnet-list');
+  await waitFor(() => {
+    expect(list).toHaveTextContent('Count');
+    expect(list).toHaveTextContent('7');
+    expect(list).toHaveTextContent('fermion');
+  });
+  // back to methods
+  fireEvent.click(screen.getByTestId('dotnet-view-methods'));
+  await waitFor(() => expect(screen.getByTestId('dotnet-list')).toHaveTextContent('Hello'));
 });
 
 test('unhooking removes it from the Hooked list', async () => {

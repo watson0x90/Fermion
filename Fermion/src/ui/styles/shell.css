@@ -695,6 +695,18 @@ button.dotnet-row:hover { background: var(--elev); }
 .dotnet-hookbtn:hover { color: var(--fg); border-color: var(--accent); }
 .dotnet-head svg.flip, .dotnet-nav svg.flip { transform: rotate(180deg); }
 
+/* Methods / Statics toggle */
+.dotnet-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.dotnet-segbtn { font-size: 10.5px; color: var(--muted); background: transparent; border: 0; padding: 2px 9px; cursor: pointer; }
+.dotnet-segbtn + .dotnet-segbtn { border-left: 1px solid var(--border); }
+.dotnet-segbtn.on { background: var(--elev); color: var(--fg); }
+
+/* static fields/properties */
+.dotnet-static { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); row-gap: 1px; }
+.dotnet-static-name { font-family: var(--mono); font-size: 11.5px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-static-value { font-family: var(--mono); font-size: 11.5px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-static-type { grid-column: 1 / span 2; grid-row: 2; font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* hooked methods + recorded calls */
 .dotnet-hooks { flex: 0 1 45%; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border); background: var(--panel); }
 .dotnet-hooks-head { flex: 0 0 auto; padding: 5px 12px 3px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }

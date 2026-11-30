@@ -76,7 +76,7 @@ test('the Hooks tab operations are allow-listed and forward their arguments', as
 
 test('the .NET operations are allow-listed and forward to the service', async () => {
   const { INVOKE_METHODS, createDispatch } = require('./frida-ipc.js');
-  const names = ['dotnetRuntime', 'dotnetLoad', 'dotnetAssemblies', 'dotnetTypes', 'dotnetMethods', 'dotnetHook', 'dotnetUnhook', 'dotnetHits'];
+  const names = ['dotnetRuntime', 'dotnetLoad', 'dotnetAssemblies', 'dotnetTypes', 'dotnetMethods', 'dotnetStatics', 'dotnetHook', 'dotnetUnhook', 'dotnetHits'];
   for (const m of names) assert.ok(INVOKE_METHODS.has(m), m);
   const seen = [];
   const service = Object.fromEntries(names.map((n) => [n, async (...a) => { seen.push([n, ...a]); return n; }]));

@@ -221,6 +221,19 @@
 		return { items: items, total: items.length };
 	}
 
+	// statics -> one "name|kind|typeName|value" per line (value may contain '|').
+	function parseStatics(text) {
+		return lines(text).map(function (line) {
+			var f = line.split('|');
+			return { name: f[0] || '', kind: f[1] || '', typeName: f[2] || '', value: f.slice(3).join('|') };
+		});
+	}
+
+	function statics(assembly, type) {
+		var items = parseStatics(request('statics|' + assembly + '|' + type));
+		return { items: items, total: items.length };
+	}
+
 	// ---- hooking a method -------------------------------------------------
 
 	var MAX_HITS = 1000;        // newest calls kept for the UI to poll
@@ -329,6 +342,7 @@
 		assemblies: function () { return assemblies(); },
 		types: function (assembly) { return types(assembly); },
 		methods: function (assembly, type) { return methods(assembly, type); },
+		statics: function (assembly, type) { return statics(assembly, type); },
 		hook: function (assembly, type, token) { return hook(assembly, type, token); },
 		unhook: function (id) { return unhook(id); },
 		hits: function () { return hits(); },
@@ -342,6 +356,7 @@
 		__DOTNET_TEST__.parseAssemblies = parseAssemblies; // eslint-disable-line no-undef
 		__DOTNET_TEST__.parseTypes = parseTypes;       // eslint-disable-line no-undef
 		__DOTNET_TEST__.parseMethods = parseMethods;   // eslint-disable-line no-undef
+		__DOTNET_TEST__.parseStatics = parseStatics;   // eslint-disable-line no-undef
 		__DOTNET_TEST__.parseResolve = parseResolve;   // eslint-disable-line no-undef
 		__DOTNET_TEST__.decodeValue = decodeValue;     // eslint-disable-line no-undef
 		__DOTNET_TEST__.netString = netString;         // eslint-disable-line no-undef
