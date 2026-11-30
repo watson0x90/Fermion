@@ -74,6 +74,15 @@ test('the Hooks tab operations are allow-listed and forward their arguments', as
   assert.deepEqual(seen, [['hookSearch', 'exports', 'open'], ['hookEnable', 'hk-1', false]]);
 });
 
+test('the .NET operations are allow-listed and forward to the service', async () => {
+  const { INVOKE_METHODS, createDispatch } = require('./frida-ipc.js');
+  assert.ok(INVOKE_METHODS.has('dotnetRuntime'));
+  const seen = [];
+  const dispatch = createDispatch({ dotnetRuntime: async (...a) => { seen.push(['dotnetRuntime', ...a]); return { runtime: 'core' }; } });
+  assert.deepEqual(await dispatch('dotnetRuntime'), { runtime: 'core' });
+  assert.deepEqual(seen, [['dotnetRuntime']]);
+});
+
 test('child catching: the two operations are allow-listed and the child event is forwarded', async () => {
   const { INVOKE_METHODS, wireServiceEvents } = require('./frida-ipc.js');
   assert.ok(INVOKE_METHODS.has('setChildGating'));

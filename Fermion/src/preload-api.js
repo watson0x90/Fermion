@@ -154,6 +154,11 @@ function buildApi(ipcRenderer) {
 			remove: (id) => invoke('hookRemove', id),
 			symbolicate: (addresses) => invoke('hookSymbolicate', addresses),
 		},
+		// .NET tab (Windows, 64-bit targets). runtime() only observes the
+		// target: which .NET runtime, if any, the process is running.
+		dotnet: {
+			runtime: () => invoke('dotnetRuntime'),
+		},
 		// Catching child processes of the attached process.
 		setChildGating: (enabled) => invoke('setChildGating', enabled),
 		resolveChild: (pid, action) => invoke('resolveChild', pid, action),

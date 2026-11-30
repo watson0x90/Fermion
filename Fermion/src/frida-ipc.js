@@ -72,6 +72,9 @@ const INVOKE_METHODS = new Set([
 	// to one: only pids main itself announced are accepted.
 	'setChildGating',
 	'resolveChild',
+	// .NET tab (Windows, 64-bit targets). dotnetRuntime only observes the
+	// target: it reports which .NET runtime, if any, the process is running.
+	'dotnetRuntime',
 ]);
 
 function createDispatch(service) {

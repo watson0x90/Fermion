@@ -23,6 +23,7 @@ const AGENT_PATHS = {
 	repl: path.join(__dirname, 'tools', 'repl-agent.js'),
 	inspector: path.join(__dirname, 'tools', 'inspector-agent.js'),
 	hooks: path.join(__dirname, 'tools', 'hooks-agent.js'),
+	dotnet: path.join(__dirname, 'tools', 'dotnet-agent.js'),
 };
 const { defaultLimits, checkLimits } = require('./limits');
 const MAX_EVAL_CHARS = 200000;
@@ -793,6 +794,17 @@ class FridaService extends EventEmitter {
 	async inspectHeapStatus() { return this._inspect('heapStatus'); }
 	async inspectHeapFind(address) { return this._inspect('heapFind', checkAddress(address)); }
 	async inspectHeapStop() { return this._inspect('heapStop'); }
+
+	// ---- .NET ----
+	// Each call goes to the .NET agent (src/tools/dotnet-agent.js); arguments
+	// are validated here first. Scope: Windows, 64-bit targets. `dotnetRuntime`
+	// only observes the target -- it reports which .NET runtime, if any, the
+	// process is running, and loads nothing into it.
+	async _dotnet(method, ...args) {
+		const script = await this._getAgent('dotnet');
+		return toPlain(await script.exports[method](...args));
+	}
+	async dotnetRuntime() { return this._dotnet('runtime'); }
 
 	// ---- catching child processes ----
 	// With catching on, a process started by the attached process is held

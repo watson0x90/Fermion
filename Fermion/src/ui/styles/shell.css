@@ -665,6 +665,11 @@ input.mini.refs-address:focus, input.mini.refs-module:focus { border-color: var(
 .watch-stack-head { padding: 6px 12px; font-size: 11.5px; color: var(--muted); }
 .watch-frame { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 
+/* .NET tab */
+.dotnet-tab { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.dotnet-head { flex: 0 0 auto; }
+.dotnet-status { color: var(--fg); font-size: 11.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
 /* Hook presets */
 .preset-note { display: flex; gap: 8px; align-items: flex-start; }
 .preset-note span { flex: 1; min-width: 0; }
