@@ -24,6 +24,9 @@ function setup({ attached = true, active = true, runtime = { runtime: 'core', mo
     assemblies: vi.fn(async () => assemblies),
     types: vi.fn(async () => TYPES),
     methods: vi.fn(async () => METHODS),
+    hook: vi.fn(async (_a: string, _t: string, token: number) => ({ id: 'dn-' + token, address: '0x1000', isStatic: token === 100663298, returnType: 'System.String', params: ['System.String'] })),
+    unhook: vi.fn(async () => ({ removed: true })),
+    hits: vi.fn(async () => ({ items: [], counts: {}, active: 0 })),
   };
   (window as any).fermion = { dotnet };
   const store = configureStore({ reducer: { session, ui } });
@@ -113,6 +116,38 @@ test('the filter narrows the current level', async () => {
     expect(list).toHaveTextContent('System.Private.CoreLib');
     expect(list).not.toHaveTextContent('TargetCore,');
   });
+});
+
+async function drillToMethods() {
+  setup();
+  fireEvent.click(await screen.findByTestId('dotnet-load'));
+  fireEvent.click(await screen.findByText('TargetCore'));
+  fireEvent.click(await screen.findByText('App.Greeter'));
+  await screen.findByText('Hello');
+}
+
+test('hooking a method lists it under Hooked and streams decoded calls', async () => {
+  await drillToMethods();
+  // Hello has token 100663297 in METHODS.
+  dotnet.hits.mockResolvedValue({
+    items: [{ id: 'dn-100663297', t: 1, thisArg: '0x1', args: ['frida'], ret: 'hi frida', hasRet: true }],
+    counts: { 'dn-100663297': 3 }, active: 1,
+  });
+  fireEvent.click(screen.getByTestId('dotnet-hook-100663297'));
+  await waitFor(() => expect(dotnet.hook).toHaveBeenCalledWith('TargetCore', 'App.Greeter', 100663297));
+  const hooks = await screen.findByTestId('dotnet-hooks');
+  await waitFor(() => expect(hooks).toHaveTextContent('App.Greeter.Hello'));
+  await waitFor(() => expect(hooks).toHaveTextContent('3 calls'));
+  await waitFor(() => expect(screen.getByTestId('dotnet-calls')).toHaveTextContent('(frida) → hi frida'));
+});
+
+test('unhooking removes it from the Hooked list', async () => {
+  await drillToMethods();
+  fireEvent.click(screen.getByTestId('dotnet-hook-100663297'));
+  await screen.findByTestId('dotnet-hooks');
+  fireEvent.click(screen.getByTestId('dotnet-unhook-dn-100663297'));
+  await waitFor(() => expect(dotnet.unhook).toHaveBeenCalledWith('dn-100663297'));
+  await waitFor(() => expect(screen.queryByTestId('dotnet-hooks')).not.toBeInTheDocument());
 });
 
 test('a load failure is shown and no list appears', async () => {

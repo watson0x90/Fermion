@@ -162,6 +162,9 @@ function buildApi(ipcRenderer) {
 			assemblies: () => invoke('dotnetAssemblies'),
 			types: (assembly) => invoke('dotnetTypes', assembly),
 			methods: (assembly, type) => invoke('dotnetMethods', assembly, type),
+			hook: (assembly, type, token) => invoke('dotnetHook', assembly, type, token),
+			unhook: (id) => invoke('dotnetUnhook', id),
+			hits: () => invoke('dotnetHits'),
 		},
 		// Catching child processes of the attached process.
 		setChildGating: (enabled) => invoke('setChildGating', enabled),

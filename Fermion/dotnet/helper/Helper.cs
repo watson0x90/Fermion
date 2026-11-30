@@ -68,6 +68,49 @@ namespace FermionDotNet
             return 1;
         }
 
+        // resolve|<assembly>|<type>|<metadataToken> -> JIT the method and return
+        //   ok | 0x<nativeEntry> | S or I | returnTypeFullName | paramType...
+        // The parameter and return type names let the agent decode arguments and
+        // the return value at a hook. The address is the method's entry point
+        // (a precode stub on modern .NET), which an interceptor can attach to.
+        private static string Resolve(string asmName, string typeName, string tokenText)
+        {
+            var asm = FindAssembly(asmName);
+            if (asm == null) return "error|assembly not found: " + asmName;
+            Type type = null;
+            try { type = asm.GetType(typeName, false); } catch { }
+            if (type == null) return "error|type not found: " + typeName;
+            int token;
+            if (!int.TryParse(tokenText, out token)) return "error|bad token: " + tokenText;
+            MethodInfo method = null;
+            foreach (var m in type.GetMethods(AllDeclared))
+            {
+                if (m.MetadataToken == token) { method = m; break; }
+            }
+            if (method == null) return "error|method not found for token " + token;
+            if (method.IsAbstract) return "error|method is abstract (no code)";
+            if (method.ContainsGenericParameters) return "error|open generic method cannot be resolved";
+            try
+            {
+                RuntimeHelpers.PrepareMethod(method.MethodHandle);
+                IntPtr addr = method.MethodHandle.GetFunctionPointer();
+                if (addr == IntPtr.Zero) return "error|no native entry";
+                var sb = new StringBuilder();
+                sb.Append("ok|0x").Append(addr.ToInt64().ToString("x")).Append('|')
+                  .Append(method.IsStatic ? "S" : "I").Append('|')
+                  .Append(TypeName(method.ReturnType));
+                foreach (var p in method.GetParameters()) sb.Append('|').Append(TypeName(p.ParameterType));
+                return sb.ToString();
+            }
+            catch (Exception e) { return "error|" + e.Message; }
+        }
+
+        private static string TypeName(Type t)
+        {
+            try { return (t.IsByRef ? t.GetElementType() : t).FullName ?? t.Name; }
+            catch { return "?"; }
+        }
+
         private static IntPtr Query(IntPtr request)
         {
             string text;
@@ -106,6 +149,8 @@ namespace FermionDotNet
                     return Types(Arg(req, bar, 1));
                 case "methods":
                     return Methods(Arg(req, bar, 1), Arg(req, bar, 2));
+                case "resolve":
+                    return Resolve(Arg(req, bar, 1), Arg(req, bar, 2), Arg(req, bar, 3));
                 default:
                     return "error|unknown request: " + verb;
             }

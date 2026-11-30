@@ -65,12 +65,19 @@ function loadCoreCtx(responses, over = {}) {
   const QUERYFN = tagged('query'), FREEFN = tagged('free');
   const HOST = tagged('host'), LOADFN = tagged('loadfn'), STARTFN = tagged('startfn');
   const freed = [];
+  const attached = []; // { target, callbacks, detached }
   const hostfxr = {
     getExportByName: (n) => tagged(n), // 'hostfxr_initialize_for_runtime_config' etc.
   };
+  const now = { t: 1000 };
   const ctx = vm.createContext({
     rpc: {}, JSON, Number, String, Math, Array, Object, NULL,
     __DOTNET_TEST__: {},
+    Date: { now: () => now.t },
+    ptr: (v) => new FP(new Map(), 0, 'addr:' + v),
+    Interceptor: {
+      attach: (target, callbacks) => { const l = { target: String(target && target.tag), callbacks, detached: false, detach() { l.detached = true; } }; attached.push(l); return l; },
+    },
     Process: {
       enumerateModules: () => [mod('coreclr.dll'), mod('hostfxr.dll')],
       findModuleByName: (n) => (String(n).toLowerCase() === 'hostfxr.dll' ? hostfxr : null),
@@ -93,7 +100,19 @@ function loadCoreCtx(responses, over = {}) {
     },
   });
   vm.runInContext(SOURCE, ctx);
-  return { api: ctx.rpc.exports, test: ctx.__DOTNET_TEST__, freed };
+  return { api: ctx.rpc.exports, test: ctx.__DOTNET_TEST__, freed, attached, now };
+}
+
+// Fake argument/return slots. A value slot holds an int; a string slot answers
+// the .NET string layout (length at +8, chars at +0xC).
+function valPtr(n) {
+  return { _n: n, isNull: () => n === 0, toInt32: () => n | 0, toString: () => '0x' + (n >>> 0).toString(16), add() { return valPtr(0); } };
+}
+function strPtr(s) {
+  return {
+    isNull: () => false, toString: () => '0xS',
+    add: (o) => ({ readS32: () => (o === 8 ? s.length : 0), readUtf16String: (n) => s.slice(0, n) }),
+  };
 }
 
 const PING = 'ok|9.0.1|C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App\\9.0.1\\System.Private.CoreLib.dll';
@@ -174,6 +193,78 @@ test('a helper error reply becomes a thrown error', () => {
   const { api } = loadCoreCtx({ ping: PING, assemblies: 'error|boom' });
   api.load('d.dll', 'r.json');
   assert.throws(() => api.assemblies(), /boom/);
+});
+
+// ---- hooking --------------------------------------------------------------
+
+test('hook() resolves, attaches, and records a call with decoded args and return', () => {
+  const responses = {
+    ping: PING,
+    // Greeter.Hello(string) : string, instance
+    'resolve|App|App.Greeter|100663297': 'ok|0x7ff0001000|I|System.String|System.String',
+  };
+  const { api, attached } = loadCoreCtx(responses);
+  api.load('d.dll', 'r.json');
+  const h = j(api.hook('App', 'App.Greeter', 100663297));
+  assert.equal(h.isStatic, false);
+  assert.equal(h.returnType, 'System.String');
+  assert.equal(attached.length, 1);
+
+  // Simulate the target calling Hello("frida"): args[0]=this, args[1]=the string.
+  const l = attached[0];
+  const inv = {};
+  l.callbacks.onEnter.call(inv, [valPtr(0x1234), strPtr('frida')]);
+  l.callbacks.onLeave.call(inv, strPtr('hi frida'));
+
+  const r = j(api.hits());
+  assert.equal(r.active, 1);
+  assert.equal(r.counts[h.id], 1);
+  assert.equal(r.items.length, 1);
+  assert.deepEqual(r.items[0].args, ['frida']);
+  assert.equal(r.items[0].ret, 'hi frida');
+  assert.equal(r.items[0].thisArg, '0x1234');
+});
+
+test('hook() on a static bool method decodes the first arg at offset 0', () => {
+  const { api, attached } = loadCoreCtx({ ping: PING, 'resolve|App|App.Greeter|9': 'ok|0x2000|S|System.Boolean|System.String' });
+  api.load('d.dll', 'r.json');
+  api.hook('App', 'App.Greeter', 9);
+  const inv = {};
+  attached[0].callbacks.onEnter.call(inv, [strPtr('abcd')]);
+  attached[0].callbacks.onLeave.call(inv, valPtr(1));
+  const r = j(api.hits());
+  assert.deepEqual(r.items[0].args, ['abcd']);
+  assert.equal(r.items[0].ret, true);
+  assert.equal(r.items[0].thisArg, null);
+});
+
+test('unhook() detaches and drops the hook', () => {
+  const { api, attached } = loadCoreCtx({ ping: PING, 'resolve|App|T|5': 'ok|0x30|S|System.Void' });
+  api.load('d.dll', 'r.json');
+  const h = j(api.hook('App', 'T', 5));
+  assert.equal(j(api.unhook(h.id)).removed, true);
+  assert.equal(attached[0].detached, true);
+  assert.equal(j(api.hits()).active, 0);
+  assert.equal(j(api.unhook(h.id)).removed, false);
+});
+
+test('hook() surfaces a resolve error', () => {
+  const { api } = loadCoreCtx({ ping: PING, 'resolve|App|T|1': 'error|method is abstract (no code)' });
+  api.load('d.dll', 'r.json');
+  assert.throws(() => api.hook('App', 'T', 1), /abstract/);
+});
+
+test('decodeValue: types through the test seam', () => {
+  const { test: t } = loadCoreCtx({ ping: PING });
+  assert.equal(t.decodeValue('System.String', strPtr('hi')), 'hi');
+  assert.equal(t.decodeValue('System.Boolean', valPtr(1)), true);
+  assert.equal(t.decodeValue('System.Boolean', valPtr(0)), false);
+  assert.equal(t.decodeValue('System.Int32', valPtr(42)), 42);
+  assert.equal(t.decodeValue('System.Char', valPtr(65)), 'A');
+  assert.equal(t.decodeValue('System.Double', valPtr(0)), '(floating-point, not shown)');
+  assert.equal(t.decodeValue('System.Void', valPtr(0)), null);
+  assert.equal(t.decodeValue('App.Foo', valPtr(0x50)), 'App.Foo@0x50');
+  assert.equal(t.decodeValue('App.Foo', valPtr(0)), null);
 });
 
 // ---- parsers through the test seam ----------------------------------------

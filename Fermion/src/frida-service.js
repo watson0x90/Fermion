@@ -55,6 +55,16 @@ function checkDotnetName(value, what) {
 	if (/[|\r\n]/.test(value)) throw new Error('invalid ' + what);
 	return value;
 }
+// A method's metadata token: a positive 32-bit integer.
+function checkDotnetToken(token) {
+	if (!Number.isSafeInteger(token) || token <= 0 || token > 0xffffffff) throw new Error('invalid metadata token');
+	return token;
+}
+// A hook id handed back by dotnetHook (e.g. "dn-3").
+function checkDotnetHookId(id) {
+	if (typeof id !== 'string' || !/^dn-\d+$/.test(id)) throw new Error('invalid hook id');
+	return id;
+}
 // ---- spawn arguments ----
 const MAX_PATH_CHARS = 4096;
 const MAX_ARGS_CHARS = 32768;
@@ -836,6 +846,13 @@ class FridaService extends EventEmitter {
 	async dotnetAssemblies() { return this._dotnet('assemblies'); }
 	async dotnetTypes(assembly) { return this._dotnet('types', checkDotnetName(assembly, 'assembly')); }
 	async dotnetMethods(assembly, type) { return this._dotnet('methods', checkDotnetName(assembly, 'assembly'), checkDotnetName(type, 'type')); }
+	// Hook a method by its metadata token. Placing the hook changes the target
+	// (an interceptor on the method's native entry). dotnetHits polls the calls.
+	async dotnetHook(assembly, type, token) {
+		return this._dotnet('hook', checkDotnetName(assembly, 'assembly'), checkDotnetName(type, 'type'), checkDotnetToken(token));
+	}
+	async dotnetUnhook(id) { return this._dotnet('unhook', checkDotnetHookId(id)); }
+	async dotnetHits() { return this._dotnet('hits'); }
 
 	// ---- catching child processes ----
 	// With catching on, a process started by the attached process is held

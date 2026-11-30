@@ -85,6 +85,12 @@ const INVOKE_METHODS = new Set([
 	// service). Both only ask the loaded helper; neither changes the target.
 	'dotnetTypes',
 	'dotnetMethods',
+	// dotnetHook places an interceptor on a method's native entry (this changes
+	// the target); dotnetUnhook removes it; dotnetHits polls the recorded calls
+	// with their decoded arguments and return value (token/id validated in main).
+	'dotnetHook',
+	'dotnetUnhook',
+	'dotnetHits',
 ]);
 
 function createDispatch(service) {

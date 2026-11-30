@@ -221,12 +221,117 @@
 		return { items: items, total: items.length };
 	}
 
+	// ---- hooking a method -------------------------------------------------
+
+	var MAX_HITS = 1000;        // newest calls kept for the UI to poll
+	var hooks = {};             // id -> { listener, count }
+	var hookSeq = 0;
+	var hitLog = [];            // newest last
+
+	// Read a .NET string object: length at +8 (int32), UTF-16 chars at +0xC.
+	// Same layout on .NET Framework and modern .NET, x64.
+	function netString(p) {
+		try {
+			if (!p || p.isNull()) return null;
+			var n = p.add(8).readS32();
+			if (n < 0 || n > 1000000) return '(not a string)';
+			return p.add(12).readUtf16String(n);
+		} catch (e) { return '(unreadable)'; }
+	}
+
+	// Decode one argument or return value held in register/stack slot `p`
+	// (a NativePointer) given its declared type. Value types hold the value in
+	// the slot; strings and objects hold a pointer to the object. Floating-point
+	// values travel in separate registers and can't be read from here.
+	function decodeValue(typeName, p) {
+		if (typeName === 'System.Void') return null;
+		if (!p) return null;
+		switch (typeName) {
+			case 'System.String': return netString(p);
+			case 'System.Boolean': return (p.toInt32() & 1) === 1;
+			case 'System.Char': return String.fromCharCode(p.toInt32() & 0xffff);
+			case 'System.Byte': case 'System.SByte':
+			case 'System.Int16': case 'System.UInt16':
+			case 'System.Int32': case 'System.UInt32':
+				return p.toInt32();
+			case 'System.Int64': case 'System.UInt64':
+			case 'System.IntPtr': case 'System.UIntPtr':
+				return p.toString();
+			case 'System.Single': case 'System.Double':
+				return '(floating-point, not shown)';
+			default:
+				// An object reference: show its declared type and address.
+				return p.isNull() ? null : typeName + '@' + p.toString();
+		}
+	}
+
+	function pushHit(hit) {
+		hitLog.push(hit);
+		if (hitLog.length > MAX_HITS) hitLog.shift();
+	}
+
+	// resolve -> "ok|0xADDR|S/I|returnType|paramType..."
+	function parseResolve(text) {
+		var f = String(text).split('|');
+		if (f[0] !== 'ok') throw new Error(text.indexOf('error|') === 0 ? text.slice(6) : 'could not resolve the method');
+		return { address: f[1], isStatic: f[2] === 'S', returnType: f[3] || 'System.Void', params: f.slice(4) };
+	}
+
+	function hook(assembly, type, token) {
+		var r = parseResolve(request('resolve|' + assembly + '|' + type + '|' + token));
+		var id = 'dn-' + (++hookSeq);
+		var isStatic = r.isStatic;
+		var params = r.params;
+		var returnType = r.returnType;
+		var entry = { count: 0, listener: null };
+		var listener = Interceptor.attach(ptr(r.address), {
+			onEnter: function (args) {
+				entry.count++;
+				var off = isStatic ? 0 : 1;
+				var vals = [];
+				for (var i = 0; i < params.length; i++) vals.push(decodeValue(params[i], args[off + i]));
+				this.hit = {
+					id: id, t: Date.now(),
+					thisArg: isStatic ? null : (args[0].isNull() ? null : args[0].toString()),
+					args: vals, ret: null, hasRet: returnType !== 'System.Void',
+				};
+			},
+			onLeave: function (rv) {
+				if (!this.hit) return;
+				if (this.hit.hasRet) this.hit.ret = decodeValue(returnType, rv);
+				pushHit(this.hit);
+			},
+		});
+		entry.listener = listener;
+		hooks[id] = entry;
+		return { id: id, address: r.address, isStatic: isStatic, returnType: returnType, params: params };
+	}
+
+	function unhook(id) {
+		var entry = hooks[id];
+		if (!entry) return { removed: false };
+		try { entry.listener.detach(); } catch (e) { /* already gone */ }
+		delete hooks[id];
+		return { removed: true };
+	}
+
+	// Recent calls (newest first) plus the running per-hook totals. The UI polls
+	// this; the buffer is bounded, so old calls fall off.
+	function hits() {
+		var counts = {};
+		for (var id in hooks) counts[id] = hooks[id].count;
+		return { items: hitLog.slice().reverse(), counts: counts, active: Object.keys(hooks).length };
+	}
+
 	rpc.exports = {
 		runtime: function () { return detect(); },
 		load: function (dllPath, runtimeConfig) { return load(dllPath, runtimeConfig); },
 		assemblies: function () { return assemblies(); },
 		types: function (assembly) { return types(assembly); },
 		methods: function (assembly, type) { return methods(assembly, type); },
+		hook: function (assembly, type, token) { return hook(assembly, type, token); },
+		unhook: function (id) { return unhook(id); },
+		hits: function () { return hits(); },
 	};
 
 	// Test seam: when a sentinel global is present (set by the unit test before
@@ -237,6 +342,9 @@
 		__DOTNET_TEST__.parseAssemblies = parseAssemblies; // eslint-disable-line no-undef
 		__DOTNET_TEST__.parseTypes = parseTypes;       // eslint-disable-line no-undef
 		__DOTNET_TEST__.parseMethods = parseMethods;   // eslint-disable-line no-undef
+		__DOTNET_TEST__.parseResolve = parseResolve;   // eslint-disable-line no-undef
+		__DOTNET_TEST__.decodeValue = decodeValue;     // eslint-disable-line no-undef
+		__DOTNET_TEST__.netString = netString;         // eslint-disable-line no-undef
 		__DOTNET_TEST__.lines = lines;                 // eslint-disable-line no-undef
 	}
 })();

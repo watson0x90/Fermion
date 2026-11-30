@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useAppSelector } from '../../store';
 import { cleanIpcError } from '../../inspector/format';
 import { Icon } from '../Icon';
@@ -12,6 +12,21 @@ interface Assembly { name: string; fullName: string; location: string; }
 interface TypeRow { fullName: string; methods: number }
 interface MethodRow { name: string; isStatic: boolean; signature: string; token: number }
 type Level = 'assemblies' | 'types' | 'methods';
+
+type Val = string | number | boolean | null;
+interface Hooked { id: string; label: string; isStatic: boolean; count: number }
+interface Hit { id: string; t: number; thisArg: string | null; args: Val[]; ret: Val; hasRet: boolean }
+
+const HITS_SHOWN = 200;
+const POLL_MS = 700;
+
+// How a decoded argument/return value reads in the call log.
+function showVal(v: Val): string {
+  if (v === null) return 'null';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'boolean') return v ? 'true' : 'false';
+  return String(v);
+}
 
 function describe(info: RuntimeInfo): string {
   if (info.runtime === 'core') return 'Running modern .NET (.NET Core / 5+)';
@@ -41,10 +56,16 @@ export function DotNetPanel() {
   const [selType, setSelType] = useState('');
   const [filter, setFilter] = useState('');
 
+  const [hooked, setHooked] = useState<Hooked[]>([]);
+  const [calls, setCalls] = useState<Hit[]>([]);
+  // id -> display label, so polled call records can be shown by method name.
+  const labels = useRef<Record<string, string>>({});
+
   const reset = useCallback(() => {
     setInfo(null); setError(''); setLoaded(false); setVersion('');
     setAssemblies([]); setTypes([]); setMethods([]);
     setLevel('assemblies'); setSelAsm(''); setSelType(''); setFilter('');
+    setHooked([]); setCalls([]); labels.current = {};
   }, []);
 
   const run = useCallback(async (fn: () => Promise<void>) => {
@@ -84,6 +105,40 @@ export function DotNetPanel() {
     if (level === 'methods') { setLevel('types'); setSelType(''); }
     else if (level === 'types') { setLevel('assemblies'); setSelAsm(''); }
   }, [level]);
+
+  const hookMethod = useCallback((m: MethodRow) => run(async () => {
+    const dotnet = api(); if (!dotnet) return;
+    const h = await dotnet.hook(selAsm, selType, m.token);
+    const label = `${selType}.${m.name}`;
+    labels.current[h.id] = label;
+    setHooked((prev) => prev.some((x) => x.id === h.id) ? prev : [...prev, { id: h.id, label, isStatic: !!h.isStatic, count: 0 }]);
+  }), [run, selAsm, selType]);
+
+  const unhookId = useCallback((id: string) => run(async () => {
+    const dotnet = api(); if (!dotnet) return;
+    await dotnet.unhook(id);
+    setHooked((prev) => prev.filter((x) => x.id !== id));
+    delete labels.current[id];
+  }), [run]);
+
+  // Poll the recorded calls while there are hooks and the tab is visible.
+  useEffect(() => {
+    if (!isActive || hooked.length === 0) return;
+    let live = true;
+    const tick = async () => {
+      const dotnet = api(); if (!dotnet) return;
+      try {
+        const r = await dotnet.hits();
+        if (!live) return;
+        setCalls((r?.items || []).slice(0, HITS_SHOWN));
+        const counts = r?.counts || {};
+        setHooked((prev) => prev.map((h) => counts[h.id] !== undefined ? { ...h, count: counts[h.id] } : h));
+      } catch { /* detached between ticks */ }
+    };
+    const timer = setInterval(tick, POLL_MS);
+    void tick();
+    return () => { live = false; clearInterval(timer); };
+  }, [isActive, hooked.length]);
 
   useEffect(() => {
     if (!isAttached) { reset(); return; }
@@ -164,9 +219,37 @@ export function DotNetPanel() {
               <div className="dotnet-row dotnet-method" key={m.token} title={m.signature}>
                 <span className={'dotnet-badge' + (m.isStatic ? ' s' : ' i')}>{m.isStatic ? 'static' : 'instance'}</span>
                 <span className="dotnet-method-name">{m.name}</span>
+                <button className="dotnet-hookbtn" data-testid={`dotnet-hook-${m.token}`} title="Hook this method" onClick={() => void hookMethod(m)}>
+                  <Icon name="hook" size={12} />Hook
+                </button>
                 <span className="dotnet-method-sig">{m.signature}</span>
               </div>
             )))}
+        </div>
+      )}
+
+      {loaded && hooked.length > 0 && (
+        <div className="dotnet-hooks" data-testid="dotnet-hooks">
+          <div className="dotnet-hooks-head">Hooked</div>
+          {hooked.map((h) => (
+            <div className="dotnet-hooked-row" key={h.id}>
+              <span className="dotnet-hooked-name" title={h.label}>{h.label}</span>
+              <span className="dotnet-hooked-count">{h.count.toLocaleString()} {h.count === 1 ? 'call' : 'calls'}</span>
+              <button className="dotnet-unhook" data-testid={`dotnet-unhook-${h.id}`} title="Remove this hook" onClick={() => void unhookId(h.id)}>
+                <Icon name="close" size={12} />
+              </button>
+            </div>
+          ))}
+          <div className="dotnet-calls" data-testid="dotnet-calls">
+            {calls.length === 0
+              ? <div className="dotnet-empty">No calls recorded yet.</div>
+              : calls.map((c, i) => (
+                <div className="dotnet-call" key={i} title={labels.current[c.id] || c.id}>
+                  <span className="dotnet-call-name">{labels.current[c.id] || c.id}</span>
+                  <span className="dotnet-call-args">({c.args.map(showVal).join(', ')}){c.hasRet ? ` → ${showVal(c.ret)}` : ''}</span>
+                </div>
+              ))}
+          </div>
         </div>
       )}
     </div>

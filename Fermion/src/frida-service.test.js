@@ -96,6 +96,10 @@ test('dotnet: assembly/type names carrying the request separators are rejected',
   await assert.rejects(() => svc.dotnetTypes(''), /empty/i);
   await assert.rejects(() => svc.dotnetMethods('Ok', 'Type\nInjected'), /invalid type/i);
   await assert.rejects(() => svc.dotnetMethods('Ok', 123), /must be a string/i);
+  await assert.rejects(() => svc.dotnetHook('Ok', 'T', 0), /metadata token/i);
+  await assert.rejects(() => svc.dotnetHook('Ok', 'T', 1.5), /metadata token/i);
+  await assert.rejects(() => svc.dotnetUnhook('bogus'), /hook id/i);
+  await assert.rejects(() => svc.dotnetUnhook('dn-1; rm'), /hook id/i);
 });
 
 test('evaluate: loads the REPL agent once per session and returns its result', async () => {
