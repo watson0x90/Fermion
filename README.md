@@ -461,9 +461,11 @@ The **.NET** tab inspects a managed (.NET) program: it lists the types and metho
 
 - **Runtime.** On attach, the tab reports which .NET runtime the process is running (or that it is not a .NET program). This only looks at the loaded modules; nothing is loaded into the target.
 - **Load .NET helper.** Browsing needs Fermion's small managed helper in the target. **Load .NET helper** asks the runtime already running there to load it (through `mscoree` on .NET Framework, `hostfxr` on modern .NET). This is the one action in the tab that changes the target, so it is deliberate — nothing is loaded until you press it. The helper stays until the program exits.
-- **Browse.** After loading, drill **assemblies → types → methods**. Each level has a filter; a method shows a static/instance badge and its full signature. Nothing is compiled while you browse.
+- **Browse.** After loading, drill **assemblies → types → methods**. Each level has a filter; a method shows a static/instance badge, modifier badges (virtual / abstract / generic / async) and its full signature, and **Hook** is disabled for a method that can't be hooked. A type row expands to show its kind, base class and interfaces. Nothing is compiled while you browse.
+- **Search.** The search box finds types, methods, fields and properties by name across *every* loaded assembly, so you don't need to know where something lives. Toggle the **depth** (Types / Methods / Fields / Properties) to narrow what's searched; a result clicks through into the browser at its type. Search only reads metadata — nothing is loaded or run. Long result sets are capped, with a note when they are.
 - **Hook.** **Hook** on a method places an interceptor on its native entry. Each call is listed with its arguments and return value shown by declared type — strings as text, `bool` as true/false, numbers and `char` as themselves, `this` for instance methods, and other objects as their type and address. The **Hooked** list shows each hook with a running call count and an × to remove it.
 - **Static values.** The **Statics** toggle on a type reads its static fields and properties on demand, without a hook. A value that is a complex object can be expanded one level to its instance fields. Reading static values does not change the target's behaviour.
+- **Export.** **Export** writes a JSON snapshot of the current view (the list on screen) and the hook call log to a file you choose. It writes to your disk only; the target is untouched.
 
 What it does not do, for now:
 

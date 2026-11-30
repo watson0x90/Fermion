@@ -252,5 +252,8 @@
 * .NET tab: drill assemblies into types into methods, each level filtered; a method shows a static/instance badge and its full signature
 * .NET tab: Hook a method to watch its calls, with the arguments and return value decoded by declared type (strings, bool, numbers, char, this for instance methods; other objects as type and address). The Hooked list shows each hook's call count and lets you remove it
 * .NET tab: Statics reads a type's static fields and properties on demand without a hook; a value that is a complex object expands one level to its instance fields
+* .NET tab: Search finds types, methods, fields and properties by name across every loaded assembly, with a depth toggle to choose what's searched; a result clicks through into the browser. Reads metadata only; long result sets are capped
+* .NET tab: methods show modifier badges (virtual/abstract/generic/async) and Hook is disabled for a method that can't be hooked; a type row expands to show its kind, base class and interfaces
+* .NET tab: Export writes a JSON snapshot of the current view and the hook call log to a file you choose (your disk only; the target is untouched)
 * .NET tab: known limits -- inlined or very small methods can't be hooked, floating-point values aren't shown, object fields aren't expanded at a hook, and single-file, native-AOT, 32-bit and non-Windows targets aren't supported
 * Build: the .NET helper is a portable netstandard2.0 library built by npm run build:dotnet and shipped beside the app; CI builds it and the release package includes it
