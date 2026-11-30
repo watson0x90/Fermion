@@ -1,0 +1,111 @@
+using System;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace FermionDotNet
+{
+    // Fermion's managed helper. Fermion's .NET agent loads this assembly into
+    // the target through the runtime already running there, then calls one of
+    // the two entry points below. The entry point publishes two native function
+    // pointers into a small buffer (the "slot") the agent allocated:
+    //
+    //   slot[0] -> Query(IntPtr utf16Request) : IntPtr utf16Response
+    //   slot[1] -> Free(IntPtr utf16Response)
+    //
+    // The agent then drives everything by calling Query with a UTF-16 request
+    // string and freeing each response with Free. Keeping both pointers in the
+    // slot means the agent never has to call back into managed code to release a
+    // string, so responses are never leaked.
+    //
+    // Scope: Windows, 64-bit targets. This slice answers only "ping"; listing,
+    // hooking and value reads are added in later slices, each as a new request
+    // verb here and the agent code that calls it.
+    public static class Helper
+    {
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr QueryFn(IntPtr request);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void FreeFn(IntPtr response);
+
+        // The runtime must not collect the delegates while native code holds
+        // pointers to them, so they are kept alive in statics for the process's
+        // lifetime (the helper stays loaded until the target exits).
+        private static QueryFn _query;
+        private static FreeFn _free;
+
+        private const int SlotPointers = 2;
+
+        // Entry for .NET Framework, invoked via
+        // ICLRRuntimeHost::ExecuteInDefaultAppDomain, whose target must be
+        // `static int M(string)`. The argument is the slot address in hex.
+        public static int Start(string hexSlot)
+        {
+            if (string.IsNullOrEmpty(hexSlot)) return 0;
+            long addr = long.Parse(hexSlot, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            return Publish(new IntPtr(addr));
+        }
+
+        // Entry for modern .NET, invoked via a delegate obtained from
+        // load_assembly_and_get_function_pointer. The default delegate shape is
+        // `static int M(IntPtr, int)`: the slot address and its size in bytes.
+        public static int StartCore(IntPtr slot, int size)
+        {
+            if (size < SlotPointers * IntPtr.Size) return 0;
+            return Publish(slot);
+        }
+
+        private static int Publish(IntPtr slot)
+        {
+            if (slot == IntPtr.Zero) return 0;
+            _query = Query;
+            _free = Free;
+            Marshal.WriteIntPtr(slot, 0, Marshal.GetFunctionPointerForDelegate(_query));
+            Marshal.WriteIntPtr(slot, IntPtr.Size, Marshal.GetFunctionPointerForDelegate(_free));
+            return 1;
+        }
+
+        private static IntPtr Query(IntPtr request)
+        {
+            string text;
+            try
+            {
+                string req = request == IntPtr.Zero ? "" : Marshal.PtrToStringUni(request);
+                text = Dispatch(req ?? "");
+            }
+            catch (Exception e)
+            {
+                text = "error|" + e.Message;
+            }
+            return Marshal.StringToHGlobalUni(text);
+        }
+
+        private static void Free(IntPtr response)
+        {
+            if (response != IntPtr.Zero) Marshal.FreeHGlobal(response);
+        }
+
+        // A request is a verb optionally followed by '|'-separated arguments.
+        // The response's shape is the verb's own; callers split on '\n' / '|'.
+        private static string Dispatch(string req)
+        {
+            int bar = req.IndexOf('|');
+            string verb = bar < 0 ? req : req.Substring(0, bar);
+            switch (verb)
+            {
+                case "ping":
+                    // Proves the load-and-call path: runtime version and the
+                    // location of the core library the target is running.
+                    return "ok|" + Environment.Version + "|" + SafeLocation(typeof(object).Assembly);
+                default:
+                    return "error|unknown request: " + verb;
+            }
+        }
+
+        private static string SafeLocation(System.Reflection.Assembly asm)
+        {
+            try { return asm.Location ?? ""; } catch { return ""; }
+        }
+    }
+}

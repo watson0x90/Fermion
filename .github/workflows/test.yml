@@ -37,6 +37,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The .NET helper (dotnet/helper) is a portable netstandard2.0 library
+      # loaded into .NET targets; one build serves both runtimes. Built here so
+      # the .NET tests and packaging have the DLL. Not committed.
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build .NET helper
+        run: npm run build:dotnet
+
       - name: Lint
         run: npm run lint
 
