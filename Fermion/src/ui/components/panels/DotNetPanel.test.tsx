@@ -38,6 +38,7 @@ function setup({ attached = true, active = true, runtime = { runtime: 'core', mo
     unhook: vi.fn(async () => ({ removed: true })),
     hits: vi.fn(async () => ({ items: [], counts: {}, active: 0 })),
     typeInfo: vi.fn(async () => ({ kind: 'sealed class', base: 'System.Object', interfaces: ['IDisposable', 'IGreet'], attributes: ['SerializableAttribute'] })),
+    export: vi.fn(async () => ({ saved: true, path: 'C:\\out\\findings.json' })),
     search: vi.fn(async () => ({ items: [
       { assembly: 'TargetCore', type: 'App.Greeter', member: 'Hello', kind: 'method', token: 100663297 },
       { assembly: 'TargetCore', type: 'App.Config', member: '', kind: 'type', token: 2 },
@@ -260,6 +261,17 @@ test('a truncated result set shows a note', async () => {
   dotnet.search.mockResolvedValue({ items: [{ assembly: 'A', type: 'T', member: 'M', kind: 'method', token: 1 }], total: 1, truncated: true });
   fireEvent.click(screen.getByTestId('dotnet-search-go'));
   await waitFor(() => expect(screen.getByTestId('dotnet-results')).toHaveTextContent(/truncated/i));
+});
+
+test('exporting sends a snapshot of the current view and call log and shows the path', async () => {
+  await drillToMethods();
+  fireEvent.click(screen.getByTestId('dotnet-export'));
+  await waitFor(() => expect(dotnet.export).toHaveBeenCalled());
+  const snap = dotnet.export.mock.calls[0][0];
+  expect(snap.view.type).toBe('App.Greeter');
+  expect(Array.isArray(snap.view.items)).toBe(true);
+  expect(Array.isArray(snap.calls)).toBe(true);
+  await waitFor(() => expect(screen.getByTestId('dotnet-status')).toHaveTextContent(/findings\.json/i));
 });
 
 test('a load failure is shown and no list appears', async () => {

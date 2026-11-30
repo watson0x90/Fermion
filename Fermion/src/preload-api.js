@@ -169,6 +169,7 @@ function buildApi(ipcRenderer) {
 			hits: () => invoke('dotnetHits'),
 			search: (query, depth) => invoke('dotnetSearch', query, depth),
 			typeInfo: (assembly, type) => invoke('dotnetTypeInfo', assembly, type),
+			export: (payload) => invoke('dotnetExport', payload),
 		},
 		// Catching child processes of the attached process.
 		setChildGating: (enabled) => invoke('setChildGating', enabled),

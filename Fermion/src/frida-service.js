@@ -65,6 +65,22 @@ function checkDotnetHookId(id) {
 	if (typeof id !== 'string' || !/^dn-\d+$/.test(id)) throw new Error('invalid hook id');
 	return id;
 }
+// The largest JSON export accepted (characters), so a runaway snapshot can't
+// try to write an enormous file.
+const MAX_EXPORT_CHARS = 25_000_000;
+// Save a JSON string to a file the operator picks. IO is injected (the save
+// dialog and the file write) so the write/cancel handling is testable without
+// a real dialog. Returns { saved:false } when the dialog is cancelled.
+async function saveJson(json, defaultName, io) {
+	const r = await io.showSaveDialog({
+		title: 'Export .NET findings',
+		defaultPath: defaultName,
+		filters: [{ name: 'JSON', extensions: ['json'] }],
+	});
+	if (!r || r.canceled || !r.filePath) return { saved: false };
+	await io.writeFile(r.filePath, json, 'utf8');
+	return { saved: true, path: r.filePath };
+}
 // A .NET search depth: a subset of t(ypes) m(ethods) f(ields) p(roperties).
 // Empty/undefined means "all". Unknown characters are dropped and duplicates
 // collapsed, so the result is always a subsequence of "tmfp".
@@ -875,6 +891,19 @@ class FridaService extends EventEmitter {
 	async dotnetTypeInfo(assembly, type) {
 		return this._dotnet('typeinfo', checkDotnetName(assembly, 'assembly'), checkDotnetName(type, 'type'));
 	}
+	// dotnetExport writes a snapshot the renderer built (the current view and
+	// the call log) to a JSON file the operator chooses. It touches the
+	// operator's own disk, never the target.
+	async dotnetExport(payload) {
+		if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('nothing to export');
+		const json = JSON.stringify(payload, null, 2);
+		if (!json || json.length > MAX_EXPORT_CHARS) throw new Error('the export is too large');
+		const { dialog } = require('electron');
+		return saveJson(json, 'fermion-dotnet-' + Date.now() + '.json', {
+			showSaveDialog: (opts) => dialog.showSaveDialog(opts),
+			writeFile: fs.promises.writeFile,
+		});
+	}
 
 	// ---- catching child processes ----
 	// With catching on, a process started by the attached process is held
@@ -1113,4 +1142,4 @@ class FridaService extends EventEmitter {
 	}
 }
 
-module.exports = { FridaService, routeMessage, parseDeviceSpec, toPlain, splitArgs, checkDotnetDepth };
+module.exports = { FridaService, routeMessage, parseDeviceSpec, toPlain, splitArgs, checkDotnetDepth, saveJson };

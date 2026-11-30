@@ -83,6 +83,8 @@ export function DotNetPanel() {
   const [results, setResults] = useState<SearchHit[] | null>(null);
   const [truncated, setTruncated] = useState(false);
 
+  const [exportMsg, setExportMsg] = useState('');
+
   const [hooked, setHooked] = useState<Hooked[]>([]);
   const [calls, setCalls] = useState<Hit[]>([]);
   // id -> display label, so polled call records can be shown by method name.
@@ -92,7 +94,7 @@ export function DotNetPanel() {
     setInfo(null); setError(''); setLoaded(false); setVersion('');
     setAssemblies([]); setTypes([]); setMethods([]);
     setLevel('assemblies'); setSelAsm(''); setSelType(''); setFilter('');
-    setSearchQuery(''); setResults(null); setTruncated(false);
+    setSearchQuery(''); setResults(null); setTruncated(false); setExportMsg('');
     setHooked([]); setCalls([]); labels.current = {};
   }, []);
 
@@ -194,6 +196,24 @@ export function DotNetPanel() {
     setHooked((prev) => prev.some((x) => x.id === h.id) ? prev : [...prev, { id: h.id, label, isStatic: !!h.isStatic, count: 0 }]);
   }), [run, selAsm, selType]);
 
+  // Export a snapshot of what's on screen (the current list and the call log)
+  // to a JSON file the operator picks. Writes to their disk, not the target.
+  const exportFindings = useCallback(() => run(async () => {
+    const dotnet = api(); if (!dotnet) return;
+    const items = level === 'assemblies' ? assemblies
+      : level === 'types' ? types
+        : mview === 'statics' ? statics : methods;
+    const snapshot = {
+      runtime: info ? info.runtime : null,
+      version: version || null,
+      view: { level, mview, assembly: selAsm, type: selType, items },
+      hooks: hooked.map((h) => ({ label: h.label, isStatic: h.isStatic, count: h.count })),
+      calls: calls.map((c) => ({ id: c.id, label: labels.current[c.id] || c.id, thisArg: c.thisArg, args: c.args, ret: c.ret, hasRet: c.hasRet })),
+    };
+    const r = await dotnet.export(snapshot);
+    setExportMsg(r?.saved ? `Exported to ${r.path}` : 'Export canceled.');
+  }), [run, level, mview, assemblies, types, methods, statics, info, version, selAsm, selType, hooked, calls]);
+
   const unhookId = useCallback((id: string) => run(async () => {
     const dotnet = api(); if (!dotnet) return;
     await dotnet.unhook(id);
@@ -246,14 +266,22 @@ export function DotNetPanel() {
             <Icon name="dotnet" size={13} />Load .NET helper
           </button>
         )}
+        {loaded && (
+          <button className="btn" data-testid="dotnet-export" onClick={() => void exportFindings()} disabled={busy}
+            title="Export the current view and call log to a JSON file.">
+            <Icon name="save" size={13} />Export
+          </button>
+        )}
         <span className="dotnet-status" data-testid="dotnet-status">
           {!isAttached
             ? 'Attach to a process to inspect its .NET runtime.'
             : error
               ? error
-              : loaded
-                ? `Helper loaded${version ? ` · .NET ${version}` : ''}`
-                : info ? describe(info) : busy ? 'Detecting the .NET runtime…' : ''}
+              : exportMsg
+                ? exportMsg
+                : loaded
+                  ? `Helper loaded${version ? ` · .NET ${version}` : ''}`
+                  : info ? describe(info) : busy ? 'Detecting the .NET runtime…' : ''}
         </span>
       </div>
 

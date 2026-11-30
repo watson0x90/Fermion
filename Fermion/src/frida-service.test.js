@@ -104,6 +104,34 @@ test('dotnet: assembly/type names carrying the request separators are rejected',
   await assert.rejects(() => svc.dotnetTypeInfo('A', 'T\nX'), /invalid type/i);
 });
 
+test('dotnet: export rejects a non-object or oversized payload', async () => {
+  const { FridaService } = require('./frida-service.js');
+  const svc = new FridaService();
+  await assert.rejects(() => svc.dotnetExport(42), /nothing to export/i);
+  await assert.rejects(() => svc.dotnetExport(null), /nothing to export/i);
+  await assert.rejects(() => svc.dotnetExport([1, 2]), /nothing to export/i);
+  await assert.rejects(() => svc.dotnetExport({ blob: 'x'.repeat(25_000_001) }), /too large/i);
+});
+
+test('dotnet: saveJson writes the JSON to the chosen file and reports the path', async () => {
+  const { saveJson } = require('./frida-service.js');
+  const writes = [];
+  const r = await saveJson('{"a":1}', 'out.json', {
+    showSaveDialog: async (opts) => { assert.equal(opts.defaultPath, 'out.json'); return { canceled: false, filePath: 'C:\\o\\out.json' }; },
+    writeFile: async (p, data, enc) => { writes.push([p, data, enc]); },
+  });
+  assert.deepEqual(r, { saved: true, path: 'C:\\o\\out.json' });
+  assert.deepEqual(writes, [['C:\\o\\out.json', '{"a":1}', 'utf8']]);
+});
+
+test('dotnet: saveJson reports a cancelled dialog and does not write', async () => {
+  const { saveJson } = require('./frida-service.js');
+  let wrote = false;
+  const r = await saveJson('{}', 'out.json', { showSaveDialog: async () => ({ canceled: true }), writeFile: async () => { wrote = true; } });
+  assert.equal(r.saved, false);
+  assert.equal(wrote, false);
+});
+
 test('dotnet: checkDotnetDepth normalizes to the t/m/f/p subset and bounds length', () => {
   const { checkDotnetDepth } = require('./frida-service.js');
   assert.equal(checkDotnetDepth(''), '');

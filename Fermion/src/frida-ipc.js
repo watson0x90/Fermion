@@ -102,6 +102,9 @@ const INVOKE_METHODS = new Set([
 	// dotnetTypeInfo reads a type's kind, base class, interfaces and attributes
 	// (read-only; the names are validated in main).
 	'dotnetTypeInfo',
+	// dotnetExport writes a snapshot (the current view and call log) to a JSON
+	// file the operator chooses. It touches the operator's disk, not the target.
+	'dotnetExport',
 ]);
 
 function createDispatch(service) {
