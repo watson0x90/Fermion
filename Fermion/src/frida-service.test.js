@@ -100,6 +100,8 @@ test('dotnet: assembly/type names carrying the request separators are rejected',
   await assert.rejects(() => svc.dotnetHook('Ok', 'T', 1.5), /metadata token/i);
   await assert.rejects(() => svc.dotnetUnhook('bogus'), /hook id/i);
   await assert.rejects(() => svc.dotnetUnhook('dn-1; rm'), /hook id/i);
+  await assert.rejects(() => svc.dotnetTypeInfo('A|B', 'T'), /invalid assembly/i);
+  await assert.rejects(() => svc.dotnetTypeInfo('A', 'T\nX'), /invalid type/i);
 });
 
 test('dotnet: checkDotnetDepth normalizes to the t/m/f/p subset and bounds length', () => {

@@ -271,6 +271,21 @@
 		return parseSearch(request('search|' + query + '|' + (depth || '')));
 	}
 
+	// typeinfo -> one "kind|base|interfaces|attributes" line (the last two are
+	// comma-joined simple names, possibly empty).
+	function parseTypeInfo(text) {
+		var f = String(text).split('\n')[0].split('|');
+		return {
+			kind: f[0] || '', base: f[1] || '',
+			interfaces: f[2] ? f[2].split(',') : [],
+			attributes: f[3] ? f[3].split(',') : [],
+		};
+	}
+
+	function typeInfo(assembly, type) {
+		return parseTypeInfo(request('typeinfo|' + assembly + '|' + type));
+	}
+
 	// ---- hooking a method -------------------------------------------------
 
 	var MAX_HITS = 1000;        // newest calls kept for the UI to poll
@@ -385,6 +400,7 @@
 		unhook: function (id) { return unhook(id); },
 		hits: function () { return hits(); },
 		search: function (query, depth) { return search(query, depth); },
+		typeInfo: function (assembly, type) { return typeInfo(assembly, type); },
 	};
 
 	// Test seam: when a sentinel global is present (set by the unit test before
@@ -398,6 +414,7 @@
 		__DOTNET_TEST__.parseStatics = parseStatics;   // eslint-disable-line no-undef
 		__DOTNET_TEST__.parseFields = parseFields;     // eslint-disable-line no-undef
 		__DOTNET_TEST__.parseSearch = parseSearch;     // eslint-disable-line no-undef
+		__DOTNET_TEST__.parseTypeInfo = parseTypeInfo; // eslint-disable-line no-undef
 		__DOTNET_TEST__.parseResolve = parseResolve;   // eslint-disable-line no-undef
 		__DOTNET_TEST__.decodeValue = decodeValue;     // eslint-disable-line no-undef
 		__DOTNET_TEST__.netString = netString;         // eslint-disable-line no-undef

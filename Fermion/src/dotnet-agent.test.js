@@ -363,3 +363,22 @@ test('search() builds the request with query and depth and parses the reply', ()
   assert.equal(r.items[0].kind, 'method');
   assert.equal(r.truncated, false);
 });
+
+// ---- typeinfo -------------------------------------------------------------
+
+test('parseTypeInfo splits kind/base/interfaces/attributes', () => {
+  const { test: t } = loadCoreCtx({ ping: PING });
+  assert.deepEqual(t.parseTypeInfo('sealed class|System.Object|IDisposable,IFoo|SerializableAttribute'), {
+    kind: 'sealed class', base: 'System.Object', interfaces: ['IDisposable', 'IFoo'], attributes: ['SerializableAttribute'],
+  });
+  assert.deepEqual(t.parseTypeInfo('interface|||'), { kind: 'interface', base: '', interfaces: [], attributes: [] });
+});
+
+test('typeInfo() builds the request and parses the reply', () => {
+  const { api } = loadCoreCtx({ ping: PING, 'typeinfo|App|App.Greeter': 'class|System.Object|IGreet|' });
+  api.load('d.dll', 'r.json');
+  const r = j(api.typeInfo('App', 'App.Greeter'));
+  assert.equal(r.kind, 'class');
+  assert.equal(r.base, 'System.Object');
+  assert.deepEqual(r.interfaces, ['IGreet']);
+});

@@ -111,6 +111,62 @@ namespace FermionDotNet
             catch { return "?"; }
         }
 
+        // typeinfo|<assembly>|<type> -> one line: kind|base|interfaces|attributes
+        // kind is class/struct/enum/interface (with abstract/sealed/static for a
+        // class); base is the base type's full name; interfaces and attributes
+        // are comma-joined simple names (simple names carry no comma).
+        private static string TypeInfo(string asmName, string typeName)
+        {
+            var asm = FindAssembly(asmName);
+            if (asm == null) return "error|assembly not found: " + asmName;
+            Type type = null;
+            try { type = asm.GetType(typeName, false); } catch { }
+            if (type == null) return "error|type not found: " + typeName;
+            string kind;
+            if (type.IsEnum) kind = "enum";
+            else if (type.IsValueType) kind = "struct";
+            else if (type.IsInterface) kind = "interface";
+            else if (type.IsAbstract && type.IsSealed) kind = "static class";
+            else if (type.IsAbstract) kind = "abstract class";
+            else if (type.IsSealed) kind = "sealed class";
+            else kind = "class";
+            string baseName = type.BaseType != null ? TypeName(type.BaseType) : "";
+            var sb = new StringBuilder();
+            sb.Append(kind).Append('|').Append(baseName).Append('|')
+              .Append(JoinSimpleNames(SafeInterfaces(type))).Append('|')
+              .Append(JoinAttributeNames(type));
+            return Clean(sb.ToString());
+        }
+
+        private static Type[] SafeInterfaces(Type t) { try { return t.GetInterfaces(); } catch { return new Type[0]; } }
+
+        private static string JoinSimpleNames(Type[] types)
+        {
+            var sb = new StringBuilder();
+            for (int i = 0; i < types.Length; i++)
+            {
+                try { if (sb.Length > 0) sb.Append(','); sb.Append(types[i].Name); }
+                catch { }
+            }
+            return sb.ToString();
+        }
+
+        private static string JoinAttributeNames(Type t)
+        {
+            var sb = new StringBuilder();
+            try
+            {
+                var data = t.GetCustomAttributesData();
+                for (int i = 0; i < data.Count; i++)
+                {
+                    try { if (sb.Length > 0) sb.Append(','); sb.Append(data[i].AttributeType.Name); }
+                    catch { }
+                }
+            }
+            catch { }
+            return sb.ToString();
+        }
+
         // statics|<assembly>|<type> -> one line per static field/property read on
         // demand:  name | field|property | declaredType | value
         // Simple values (strings, numbers, bool, char, enum, decimal) are shown
@@ -249,6 +305,8 @@ namespace FermionDotNet
                     return Fields(Arg(req, bar, 1), Arg(req, bar, 2), Arg(req, bar, 3));
                 case "search":
                     return Search(Arg(req, bar, 1), Arg(req, bar, 2));
+                case "typeinfo":
+                    return TypeInfo(Arg(req, bar, 1), Arg(req, bar, 2));
                 default:
                     return "error|unknown request: " + verb;
             }

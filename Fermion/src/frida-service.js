@@ -870,6 +870,11 @@ class FridaService extends EventEmitter {
 	async dotnetSearch(query, depth) {
 		return this._dotnet('search', checkDotnetName(query, '.NET search query'), checkDotnetDepth(depth));
 	}
+	// dotnetTypeInfo reads a type's kind, base class, interfaces and attributes
+	// (read-only).
+	async dotnetTypeInfo(assembly, type) {
+		return this._dotnet('typeinfo', checkDotnetName(assembly, 'assembly'), checkDotnetName(type, 'type'));
+	}
 
 	// ---- catching child processes ----
 	// With catching on, a process started by the attached process is held

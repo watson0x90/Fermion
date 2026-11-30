@@ -37,6 +37,7 @@ function setup({ attached = true, active = true, runtime = { runtime: 'core', mo
     hook: vi.fn(async (_a: string, _t: string, token: number) => ({ id: 'dn-' + token, address: '0x1000', isStatic: token === 100663298, returnType: 'System.String', params: ['System.String'] })),
     unhook: vi.fn(async () => ({ removed: true })),
     hits: vi.fn(async () => ({ items: [], counts: {}, active: 0 })),
+    typeInfo: vi.fn(async () => ({ kind: 'sealed class', base: 'System.Object', interfaces: ['IDisposable', 'IGreet'], attributes: ['SerializableAttribute'] })),
     search: vi.fn(async () => ({ items: [
       { assembly: 'TargetCore', type: 'App.Greeter', member: 'Hello', kind: 'method', token: 100663297 },
       { assembly: 'TargetCore', type: 'App.Config', member: '', kind: 'type', token: 2 },
@@ -124,6 +125,19 @@ test('drilling assembly -> type -> method, then back', async () => {
   fireEvent.click(screen.getByTestId('dotnet-back'));
   await screen.findByText('App.Greeter');
   expect(screen.getByTestId('dotnet-crumb')).toHaveTextContent(/types/);
+});
+
+test('expanding a type shows its kind, base and interfaces', async () => {
+  setup();
+  fireEvent.click(await screen.findByTestId('dotnet-load'));
+  fireEvent.click(await screen.findByText('TargetCore'));
+  await screen.findByText('App.Greeter');
+  expect(screen.queryByTestId('dotnet-typeinfo-App.Greeter')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('dotnet-typeinfo-toggle-App.Greeter'));
+  await waitFor(() => expect(dotnet.typeInfo).toHaveBeenCalledWith('TargetCore', 'App.Greeter'));
+  const ti = await screen.findByTestId('dotnet-typeinfo-App.Greeter');
+  expect(ti).toHaveTextContent('System.Object');
+  expect(ti).toHaveTextContent('IDisposable');
 });
 
 test('the filter narrows the current level', async () => {

@@ -14,6 +14,7 @@ interface MethodRow { name: string; isStatic: boolean; signature: string; token:
 interface StaticRow { name: string; kind: string; typeName: string; value: string }
 interface FieldRow { name: string; typeName: string; value: string }
 interface SearchHit { assembly: string; type: string; member: string; kind: string; token: number }
+interface TypeDetail { kind: string; base: string; interfaces: string[]; attributes: string[] }
 type Level = 'assemblies' | 'types' | 'methods';
 type MView = 'methods' | 'statics';
 
@@ -71,6 +72,10 @@ export function DotNetPanel() {
   const [selType, setSelType] = useState('');
   const [filter, setFilter] = useState('');
 
+  // Which type in the list has its detail expanded, and the detail itself.
+  const [tiOpen, setTiOpen] = useState('');
+  const [tiData, setTiData] = useState<TypeDetail | null>(null);
+
   // Cross-assembly name search. results === null means "not searching" (the
   // normal browse view shows); an array (possibly empty) means show results.
   const [searchQuery, setSearchQuery] = useState('');
@@ -114,8 +119,18 @@ export function DotNetPanel() {
   const openAssembly = useCallback((name: string) => run(async () => {
     const dotnet = api(); if (!dotnet) return;
     setTypes((await dotnet.types(name))?.items || []);
-    setSelAsm(name); setLevel('types'); setFilter('');
+    setSelAsm(name); setLevel('types'); setFilter(''); setTiOpen(''); setTiData(null);
   }), [run]);
+
+  // Expand one type's detail (kind/base/interfaces/attributes) in the list.
+  const toggleTypeInfo = useCallback((fullName: string) => {
+    if (tiOpen === fullName) { setTiOpen(''); setTiData(null); return; }
+    void run(async () => {
+      const dotnet = api(); if (!dotnet) return;
+      const r = await dotnet.typeInfo(selAsm, fullName);
+      setTiData(r || null); setTiOpen(fullName);
+    });
+  }, [run, selAsm, tiOpen]);
 
   const openType = useCallback((fullName: string) => run(async () => {
     const dotnet = api(); if (!dotnet) return;
@@ -166,7 +181,7 @@ export function DotNetPanel() {
   }, [run, selAsm, selType, expandMember]);
 
   const back = useCallback(() => {
-    setFilter('');
+    setFilter(''); setTiOpen(''); setTiData(null);
     if (level === 'methods') { setLevel('types'); setSelType(''); }
     else if (level === 'types') { setLevel('assemblies'); setSelAsm(''); }
   }, [level]);
@@ -320,12 +335,30 @@ export function DotNetPanel() {
 
           {level === 'types' && (shownTypes.length === 0
             ? <div className="dotnet-empty">{types.length === 0 ? 'This assembly has no listable types.' : 'No types match the filter.'}</div>
-            : shownTypes.map((t) => (
-              <button className="dotnet-row dotnet-type" key={t.fullName} title={t.fullName} onClick={() => void openType(t.fullName)}>
-                <span className="dotnet-type-name">{t.fullName}</span>
-                <span className="dotnet-count">{t.methods.toLocaleString()}</span>
-              </button>
-            )))}
+            : shownTypes.map((t) => {
+              const tiShown = tiOpen === t.fullName;
+              return (
+                <div key={t.fullName}>
+                  <div className="dotnet-row dotnet-type">
+                    <button className="dotnet-type-open" title={t.fullName} onClick={() => void openType(t.fullName)}>
+                      <span className="dotnet-type-name">{t.fullName}</span>
+                    </button>
+                    <span className="dotnet-count">{t.methods.toLocaleString()}</span>
+                    <button className="dotnet-info-toggle" data-testid={`dotnet-typeinfo-toggle-${t.fullName}`}
+                      title="Show this type's base class and interfaces" onClick={() => toggleTypeInfo(t.fullName)}>
+                      <Icon name="chevron" size={11} className={tiShown ? 'open' : ''} />
+                    </button>
+                  </div>
+                  {tiShown && tiData && (
+                    <div className="dotnet-typeinfo" data-testid={`dotnet-typeinfo-${t.fullName}`}>
+                      <div className="dotnet-ti-kind">{tiData.kind}{tiData.base ? ` : ${tiData.base}` : ''}</div>
+                      {tiData.interfaces.length > 0 && <div className="dotnet-ti-line">implements {tiData.interfaces.join(', ')}</div>}
+                      {tiData.attributes.length > 0 && <div className="dotnet-ti-line">[{tiData.attributes.join(', ')}]</div>}
+                    </div>
+                  )}
+                </div>
+              );
+            }))}
 
           {level === 'methods' && mview === 'methods' && (shownMethods.length === 0
             ? <div className="dotnet-empty">{methods.length === 0 ? 'This type has no listable methods.' : 'No methods match the filter.'}</div>

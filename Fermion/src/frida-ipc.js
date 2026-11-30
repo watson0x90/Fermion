@@ -99,6 +99,9 @@ const INVOKE_METHODS = new Set([
 	// dotnetSearch finds types/methods/fields/properties by name across every
 	// loaded assembly (read-only; the query and depth are validated in main).
 	'dotnetSearch',
+	// dotnetTypeInfo reads a type's kind, base class, interfaces and attributes
+	// (read-only; the names are validated in main).
+	'dotnetTypeInfo',
 ]);
 
 function createDispatch(service) {

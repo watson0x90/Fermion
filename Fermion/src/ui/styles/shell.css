@@ -694,8 +694,15 @@ button.dotnet-row:hover { background: var(--elev); }
 .dotnet-asm { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 .dotnet-asm-name { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dotnet-asm-loc { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dotnet-type { grid-template-columns: minmax(0, 1fr) 48px; }
-.dotnet-type-name { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-type { grid-template-columns: minmax(0, 1fr) 48px 24px; }
+.dotnet-type-open { min-width: 0; text-align: left; background: transparent; border: 0; color: var(--fg); font: inherit; padding: 0; cursor: pointer; overflow: hidden; }
+.dotnet-type-name { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.dotnet-info-toggle { align-self: center; background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 0; display: inline-flex; }
+.dotnet-info-toggle:hover { color: var(--fg); }
+.dotnet-info-toggle svg.open { transform: rotate(90deg); }
+.dotnet-typeinfo { padding: 4px 12px 6px 24px; border-bottom: 1px solid var(--border); background: var(--chrome); font-size: 11px; }
+.dotnet-ti-kind { font-family: var(--mono); color: var(--fg); overflow: hidden; text-overflow: ellipsis; }
+.dotnet-ti-line { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dotnet-count { font-size: 11px; color: var(--muted); text-align: right; }
 .dotnet-method { grid-template-columns: 62px minmax(0, 1fr) auto; row-gap: 1px; }
 .dotnet-badge { grid-row: span 2; align-self: center; font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); text-align: center; }
