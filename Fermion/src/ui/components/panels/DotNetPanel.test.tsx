@@ -36,6 +36,10 @@ function setup({ attached = true, active = true, runtime = { runtime: 'core', mo
     hook: vi.fn(async (_a: string, _t: string, token: number) => ({ id: 'dn-' + token, address: '0x1000', isStatic: token === 100663298, returnType: 'System.String', params: ['System.String'] })),
     unhook: vi.fn(async () => ({ removed: true })),
     hits: vi.fn(async () => ({ items: [], counts: {}, active: 0 })),
+    search: vi.fn(async () => ({ items: [
+      { assembly: 'TargetCore', type: 'App.Greeter', member: 'Hello', kind: 'method', token: 100663297 },
+      { assembly: 'TargetCore', type: 'App.Config', member: '', kind: 'type', token: 2 },
+    ], total: 2, truncated: false })),
   };
   (window as any).fermion = { dotnet };
   const store = configureStore({ reducer: { session, ui } });
@@ -195,6 +199,45 @@ test('unhooking removes it from the Hooked list', async () => {
   fireEvent.click(screen.getByTestId('dotnet-unhook-dn-100663297'));
   await waitFor(() => expect(dotnet.unhook).toHaveBeenCalledWith('dn-100663297'));
   await waitFor(() => expect(screen.queryByTestId('dotnet-hooks')).not.toBeInTheDocument());
+});
+
+async function loadThenType(term: string) {
+  setup();
+  fireEvent.click(await screen.findByTestId('dotnet-load'));
+  await screen.findByText('TargetCore');
+  fireEvent.change(screen.getByTestId('dotnet-search'), { target: { value: term } });
+}
+
+test('searching across assemblies shows a results list', async () => {
+  await loadThenType('Hello');
+  fireEvent.click(screen.getByTestId('dotnet-search-go'));
+  await waitFor(() => expect(dotnet.search).toHaveBeenCalled());
+  const results = await screen.findByTestId('dotnet-results');
+  expect(results).toHaveTextContent('App.Greeter');
+  expect(results).toHaveTextContent('Hello');
+});
+
+test('clicking a result opens that type\'s methods and leaves search', async () => {
+  await loadThenType('Hello');
+  fireEvent.click(screen.getByTestId('dotnet-search-go'));
+  const row = await screen.findByTestId('dotnet-result-0');
+  fireEvent.click(row);
+  await waitFor(() => expect(dotnet.methods).toHaveBeenCalledWith('TargetCore', 'App.Greeter'));
+  await waitFor(() => expect(screen.queryByTestId('dotnet-results')).not.toBeInTheDocument());
+});
+
+test('un-checking a depth toggle changes which categories are searched', async () => {
+  await loadThenType('x');
+  fireEvent.click(screen.getByTestId('dotnet-depth-f')); // drop fields
+  fireEvent.click(screen.getByTestId('dotnet-search-go'));
+  await waitFor(() => expect(dotnet.search).toHaveBeenCalledWith('x', 'tmp'));
+});
+
+test('a truncated result set shows a note', async () => {
+  await loadThenType('z');
+  dotnet.search.mockResolvedValue({ items: [{ assembly: 'A', type: 'T', member: 'M', kind: 'method', token: 1 }], total: 1, truncated: true });
+  fireEvent.click(screen.getByTestId('dotnet-search-go'));
+  await waitFor(() => expect(screen.getByTestId('dotnet-results')).toHaveTextContent(/truncated/i));
 });
 
 test('a load failure is shown and no list appears', async () => {

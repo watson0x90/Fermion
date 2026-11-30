@@ -13,6 +13,7 @@ interface TypeRow { fullName: string; methods: number }
 interface MethodRow { name: string; isStatic: boolean; signature: string; token: number }
 interface StaticRow { name: string; kind: string; typeName: string; value: string }
 interface FieldRow { name: string; typeName: string; value: string }
+interface SearchHit { assembly: string; type: string; member: string; kind: string; token: number }
 type Level = 'assemblies' | 'types' | 'methods';
 type MView = 'methods' | 'statics';
 
@@ -63,6 +64,13 @@ export function DotNetPanel() {
   const [selType, setSelType] = useState('');
   const [filter, setFilter] = useState('');
 
+  // Cross-assembly name search. results === null means "not searching" (the
+  // normal browse view shows); an array (possibly empty) means show results.
+  const [searchQuery, setSearchQuery] = useState('');
+  const [depth, setDepth] = useState({ t: true, m: true, f: true, p: true });
+  const [results, setResults] = useState<SearchHit[] | null>(null);
+  const [truncated, setTruncated] = useState(false);
+
   const [hooked, setHooked] = useState<Hooked[]>([]);
   const [calls, setCalls] = useState<Hit[]>([]);
   // id -> display label, so polled call records can be shown by method name.
@@ -72,6 +80,7 @@ export function DotNetPanel() {
     setInfo(null); setError(''); setLoaded(false); setVersion('');
     setAssemblies([]); setTypes([]); setMethods([]);
     setLevel('assemblies'); setSelAsm(''); setSelType(''); setFilter('');
+    setSearchQuery(''); setResults(null); setTruncated(false);
     setHooked([]); setCalls([]); labels.current = {};
   }, []);
 
@@ -107,6 +116,31 @@ export function DotNetPanel() {
     setStatics([]); setMview('methods');
     setSelType(fullName); setLevel('methods'); setFilter('');
   }), [run, selAsm]);
+
+  // Search type/method/field/property names across every loaded assembly.
+  // depth picks which categories; with none selected there is nothing to find.
+  const runSearch = useCallback(() => run(async () => {
+    const dotnet = api(); if (!dotnet) return;
+    const query = searchQuery.trim();
+    if (!query) { setResults(null); setTruncated(false); return; }
+    const depthStr = (depth.t ? 't' : '') + (depth.m ? 'm' : '') + (depth.f ? 'f' : '') + (depth.p ? 'p' : '');
+    if (!depthStr) { setResults([]); setTruncated(false); return; }
+    const r = await dotnet.search(query, depthStr);
+    setResults(r?.items || []);
+    setTruncated(!!r?.truncated);
+  }), [run, searchQuery, depth]);
+
+  const clearSearch = useCallback(() => { setResults(null); setTruncated(false); setSearchQuery(''); }, []);
+
+  // Jump from a result to that type's methods in the browse view.
+  const openResult = useCallback((hit: SearchHit) => run(async () => {
+    const dotnet = api(); if (!dotnet) return;
+    setTypes((await dotnet.types(hit.assembly))?.items || []);
+    setMethods((await dotnet.methods(hit.assembly, hit.type))?.items || []);
+    setStatics([]); setMview('methods');
+    setSelAsm(hit.assembly); setSelType(hit.type); setLevel('methods'); setFilter('');
+    setResults(null); setTruncated(false); setSearchQuery('');
+  }), [run]);
 
   const showStatics = useCallback(() => run(async () => {
     setMview('statics'); setFilter(''); setExpandMember(''); setExpandItems([]);
@@ -208,6 +242,42 @@ export function DotNetPanel() {
       )}
 
       {loaded && (
+        <div className="dotnet-search ptool">
+          <input className="mini grow" data-testid="dotnet-search" placeholder="Search names across all assemblies…"
+            value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') void runSearch(); }} />
+          <label className="dotnet-depth"><input type="checkbox" data-testid="dotnet-depth-t" checked={depth.t} onChange={() => setDepth((d) => ({ ...d, t: !d.t }))} />Types</label>
+          <label className="dotnet-depth"><input type="checkbox" data-testid="dotnet-depth-m" checked={depth.m} onChange={() => setDepth((d) => ({ ...d, m: !d.m }))} />Methods</label>
+          <label className="dotnet-depth"><input type="checkbox" data-testid="dotnet-depth-f" checked={depth.f} onChange={() => setDepth((d) => ({ ...d, f: !d.f }))} />Fields</label>
+          <label className="dotnet-depth"><input type="checkbox" data-testid="dotnet-depth-p" checked={depth.p} onChange={() => setDepth((d) => ({ ...d, p: !d.p }))} />Props</label>
+          <button className="btn" data-testid="dotnet-search-go" onClick={() => void runSearch()} disabled={busy} title="Search">
+            <Icon name="search" size={13} />Search
+          </button>
+          {results !== null && (
+            <button className="btn" data-testid="dotnet-search-clear" onClick={clearSearch} title="Clear the search and return to browsing">Clear</button>
+          )}
+        </div>
+      )}
+
+      {loaded && results !== null && (
+        <div className="dotnet-list" data-testid="dotnet-results">
+          {truncated && (
+            <div className="dotnet-trunc" data-testid="dotnet-truncated">Showing the first results — the list was truncated. Narrow the search.</div>
+          )}
+          {results.length === 0
+            ? <div className="dotnet-empty">No matches.</div>
+            : results.map((h, i) => (
+              <button className="dotnet-row dotnet-result" key={h.kind + ':' + h.assembly + ':' + h.type + ':' + h.member + ':' + i} data-testid={`dotnet-result-${i}`}
+                title={`${h.assembly} · ${h.type}${h.member ? '.' + h.member : ''}`} onClick={() => void openResult(h)}>
+                <span className={'dotnet-badge k-' + h.kind}>{h.kind}</span>
+                <span className="dotnet-result-name">{h.member ? `${h.type}.${h.member}` : h.type}</span>
+                <span className="dotnet-result-asm">{h.assembly}</span>
+              </button>
+            ))}
+        </div>
+      )}
+
+      {loaded && results === null && (
         <div className="dotnet-nav ptool">
           {level !== 'assemblies' && (
             <button className="btn" data-testid="dotnet-back" onClick={back} title="Back">
@@ -230,7 +300,7 @@ export function DotNetPanel() {
         </div>
       )}
 
-      {loaded && (
+      {loaded && results === null && (
         <div className="dotnet-list" data-testid="dotnet-list">
           {level === 'assemblies' && (shownAsm.length === 0
             ? <div className="dotnet-empty">{assemblies.length === 0 ? 'No assemblies were reported.' : 'No assemblies match the filter.'}</div>
