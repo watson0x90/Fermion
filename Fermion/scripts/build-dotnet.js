@@ -19,6 +19,12 @@ const CSPROJ = path.join(HELPER_DIR, 'FermionDotNetHelper.csproj');
 const BUILT_DLL = path.join(HELPER_DIR, 'bin', 'Release', 'FermionDotNetHelper.dll');
 const OUT_DIR = path.join(APP_DIR, 'resources', 'dotnet');
 const OUT_DLL = path.join(OUT_DIR, 'FermionDotNetHelper.dll');
+// Loading into modern .NET goes through hostfxr, which needs a runtimeconfig.
+// A netstandard2.0 library produces none, so this hand-written one ships beside
+// the DLL (rollForward LatestMajor lets it bind to whatever runtime the target
+// is already running). .NET Framework ignores it.
+const RUNTIMECONFIG_SRC = path.join(HELPER_DIR, 'FermionDotNetHelper.runtimeconfig.json');
+const OUT_RUNTIMECONFIG = path.join(OUT_DIR, 'FermionDotNetHelper.runtimeconfig.json');
 
 // Build with `dotnet`, then copy the DLL into resources/dotnet/. Returns the
 // output DLL path. Throws on any failure so callers (and CI) fail loudly.
@@ -33,13 +39,15 @@ function build({ log = console.log } = {}) {
 	if (r.error) throw new Error('could not run dotnet (is the .NET SDK installed?): ' + r.error.message);
 	if (r.status !== 0) throw new Error('dotnet build failed (exit ' + r.status + ')');
 	if (!fs.existsSync(BUILT_DLL)) throw new Error('build produced no DLL at ' + BUILT_DLL);
+	if (!fs.existsSync(RUNTIMECONFIG_SRC)) throw new Error('helper runtimeconfig not found: ' + RUNTIMECONFIG_SRC);
 	fs.mkdirSync(OUT_DIR, { recursive: true });
 	fs.copyFileSync(BUILT_DLL, OUT_DLL);
+	fs.copyFileSync(RUNTIMECONFIG_SRC, OUT_RUNTIMECONFIG);
 	log('Helper ready: ' + OUT_DLL);
 	return OUT_DLL;
 }
 
-module.exports = { build, CSPROJ, BUILT_DLL, OUT_DIR, OUT_DLL, HELPER_DIR, APP_DIR };
+module.exports = { build, CSPROJ, BUILT_DLL, OUT_DIR, OUT_DLL, OUT_RUNTIMECONFIG, RUNTIMECONFIG_SRC, HELPER_DIR, APP_DIR };
 
 if (require.main === module) {
 	try {

@@ -75,6 +75,11 @@ const INVOKE_METHODS = new Set([
 	// .NET tab (Windows, 64-bit targets). dotnetRuntime only observes the
 	// target: it reports which .NET runtime, if any, the process is running.
 	'dotnetRuntime',
+	// dotnetLoad loads Fermion's managed helper into the target (the one .NET
+	// call that changes it); dotnetAssemblies asks the loaded helper for the
+	// target's assemblies.
+	'dotnetLoad',
+	'dotnetAssemblies',
 ]);
 
 function createDispatch(service) {

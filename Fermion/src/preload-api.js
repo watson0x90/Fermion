@@ -158,6 +158,8 @@ function buildApi(ipcRenderer) {
 		// target: which .NET runtime, if any, the process is running.
 		dotnet: {
 			runtime: () => invoke('dotnetRuntime'),
+			load: () => invoke('dotnetLoad'),
+			assemblies: () => invoke('dotnetAssemblies'),
 		},
 		// Catching child processes of the attached process.
 		setChildGating: (enabled) => invoke('setChildGating', enabled),

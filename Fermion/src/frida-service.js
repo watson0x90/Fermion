@@ -806,6 +806,25 @@ class FridaService extends EventEmitter {
 	}
 	async dotnetRuntime() { return this._dotnet('runtime'); }
 
+	// The managed helper and its runtimeconfig ship beside the app
+	// (resources/dotnet/, built by `npm run build:dotnet`). The main process
+	// fixes these paths; the renderer never supplies a path to load.
+	_dotnetHelperPaths() {
+		const dir = path.join(__dirname, '..', 'resources', 'dotnet');
+		return {
+			dll: path.join(dir, 'FermionDotNetHelper.dll'),
+			runtimeConfig: path.join(dir, 'FermionDotNetHelper.runtimeconfig.json'),
+		};
+	}
+	// Load Fermion's managed helper into the target through the runtime already
+	// running there. This is the only .NET call that changes the target.
+	async dotnetLoad() {
+		const { dll, runtimeConfig } = this._dotnetHelperPaths();
+		if (!fs.existsSync(dll)) throw new Error('The .NET helper is missing. Build it with `npm run build:dotnet`.');
+		return this._dotnet('load', dll, runtimeConfig);
+	}
+	async dotnetAssemblies() { return this._dotnet('assemblies'); }
+
 	// ---- catching child processes ----
 	// With catching on, a process started by the attached process is held
 	// suspended and announced ('child' event) instead of running. It is then

@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -98,9 +99,33 @@ namespace FermionDotNet
                     // Proves the load-and-call path: runtime version and the
                     // location of the core library the target is running.
                     return "ok|" + Environment.Version + "|" + SafeLocation(typeof(object).Assembly);
+                case "assemblies":
+                    return Assemblies();
                 default:
                     return "error|unknown request: " + verb;
             }
+        }
+
+        // One line per loaded assembly: short name | full name | location.
+        // '|' is a safe field separator (it appears in none of these) and '\n'
+        // separates lines. Dynamic assemblies have no location and are skipped,
+        // since nothing in the target can be hooked or read from them by file.
+        private static string Assemblies()
+        {
+            var sb = new StringBuilder();
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try
+                {
+                    if (asm.IsDynamic) continue;
+                    var name = asm.GetName();
+                    sb.Append(name.Name).Append('|')
+                      .Append(name.FullName).Append('|')
+                      .Append(SafeLocation(asm)).Append('\n');
+                }
+                catch { /* an assembly that won't describe itself is skipped */ }
+            }
+            return sb.ToString();
         }
 
         private static string SafeLocation(System.Reflection.Assembly asm)
