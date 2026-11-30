@@ -74,10 +74,16 @@ test('.NET Framework target: reports it with the version', async () => {
   });
 });
 
-test('native target: says it is not a .NET process and offers no Load button', async () => {
+test('native target: says it is not a .NET process, with no Load button and no limits note', async () => {
   setup({ runtime: { runtime: 'none', module: null, path: null, version: null } });
   await waitFor(() => expect(screen.getByTestId('dotnet-panel')).toHaveTextContent(/not running \.NET/i));
   expect(screen.queryByTestId('dotnet-load')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('dotnet-note')).not.toBeInTheDocument();
+});
+
+test('a .NET target shows the scope/limits note', async () => {
+  setup();
+  await waitFor(() => expect(screen.getByTestId('dotnet-note')).toHaveTextContent(/64-bit/i));
 });
 
 test('.NET target offers a Load button; loading lists the assemblies', async () => {

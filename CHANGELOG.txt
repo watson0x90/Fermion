@@ -245,3 +245,12 @@
 * Settings, Appearance: the arrow keys move between the theme cards
 * Inspector, Heap: Own allocators tracks a pool or arena allocator of the program's own, named as module!function or module+0xoffset with the argument that is the size and the one that is the block
 * Inspector, Heap: Call stacks can be Full (as before), Fast (no measurable slowdown; the first frames are right, later ones can be wrong, and the view says so) or None
+
+-= Unreleased =-
+
+* .NET tab: inspect a managed program on Windows (64-bit), on both .NET Framework and modern .NET (Core / 5+). The runtime is detected on attach (nothing is loaded); Load .NET helper then loads Fermion's small managed helper into the target through the runtime already running there, so you can browse
+* .NET tab: drill assemblies into types into methods, each level filtered; a method shows a static/instance badge and its full signature
+* .NET tab: Hook a method to watch its calls, with the arguments and return value decoded by declared type (strings, bool, numbers, char, this for instance methods; other objects as type and address). The Hooked list shows each hook's call count and lets you remove it
+* .NET tab: Statics reads a type's static fields and properties on demand without a hook; a value that is a complex object expands one level to its instance fields
+* .NET tab: known limits -- inlined or very small methods can't be hooked, floating-point values aren't shown, object fields aren't expanded at a hook, and single-file, native-AOT, 32-bit and non-Windows targets aren't supported
+* Build: the .NET helper is a portable netstandard2.0 library built by npm run build:dotnet and shipped beside the app; CI builds it and the release package includes it

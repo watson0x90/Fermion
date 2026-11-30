@@ -201,6 +201,12 @@ export function DotNetPanel() {
         </span>
       </div>
 
+      {isDotnet && (
+        <div className="dotnet-note" data-testid="dotnet-note">
+          Windows, 64-bit targets. Inlined or very small methods can&rsquo;t be hooked; floating-point values aren&rsquo;t shown; single-file and native-AOT programs aren&rsquo;t supported.
+        </div>
+      )}
+
       {loaded && (
         <div className="dotnet-nav ptool">
           {level !== 'assemblies' && (

@@ -669,6 +669,7 @@ input.mini.refs-address:focus, input.mini.refs-module:focus { border-color: var(
 .dotnet-tab { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .dotnet-head { flex: 0 0 auto; flex-wrap: wrap; row-gap: 6px; }
 .dotnet-status { color: var(--fg); font-size: 11.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dotnet-note { flex: 0 0 auto; padding: 5px 12px; font-size: 10.5px; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--chrome); }
 .dotnet-nav { flex: 0 0 auto; }
 .dotnet-nav input.mini { height: 26px; font-size: 11.5px; color: var(--fg); background: var(--elev); border: 1px solid var(--border); border-radius: 6px; padding: 0 7px; outline: 0; flex: 0 1 200px; min-width: 110px; }
 .dotnet-nav input.mini:focus { border-color: var(--accent); }
