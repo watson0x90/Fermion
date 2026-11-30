@@ -96,6 +96,9 @@ const INVOKE_METHODS = new Set([
 	'dotnetHook',
 	'dotnetUnhook',
 	'dotnetHits',
+	// dotnetSearch finds types/methods/fields/properties by name across every
+	// loaded assembly (read-only; the query and depth are validated in main).
+	'dotnetSearch',
 ]);
 
 function createDispatch(service) {

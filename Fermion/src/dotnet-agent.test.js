@@ -317,3 +317,36 @@ test('parsers: ping and assemblies handle fields and blank lines', () => {
     { name: 'Add', isStatic: true, signature: 'Int32 Add(Int32, Int32)', token: 42 },
   ]);
 });
+
+// ---- search ---------------------------------------------------------------
+
+test('parseSearch turns rows into items (type/method/field) with numeric tokens', () => {
+  const { test: t } = loadCoreCtx({ ping: PING });
+  const got = t.parseSearch('App|App.Greeter||type|2\nApp|App.Greeter|Hello|method|100663297\nApp|App.Greeter|_name|field|67\n');
+  assert.deepEqual(got, {
+    items: [
+      { assembly: 'App', type: 'App.Greeter', member: '', kind: 'type', token: 2 },
+      { assembly: 'App', type: 'App.Greeter', member: 'Hello', kind: 'method', token: 100663297 },
+      { assembly: 'App', type: 'App.Greeter', member: '_name', kind: 'field', token: 67 },
+    ],
+    total: 3,
+    truncated: false,
+  });
+});
+
+test('parseSearch flags a truncated result set and drops the marker line', () => {
+  const { test: t } = loadCoreCtx({ ping: PING });
+  const got = t.parseSearch('App|T|M|method|5\n|||truncated|0\n');
+  assert.equal(got.total, 1);
+  assert.equal(got.truncated, true);
+  assert.equal(got.items[0].member, 'M');
+});
+
+test('search() builds the request with query and depth and parses the reply', () => {
+  const { api } = loadCoreCtx({ ping: PING, 'search|Hello|tm': 'App|App.Greeter|Hello|method|100663297\n' });
+  api.load('d.dll', 'r.json');
+  const r = j(api.search('Hello', 'tm'));
+  assert.equal(r.total, 1);
+  assert.equal(r.items[0].kind, 'method');
+  assert.equal(r.truncated, false);
+});

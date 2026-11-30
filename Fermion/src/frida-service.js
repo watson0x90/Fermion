@@ -65,6 +65,16 @@ function checkDotnetHookId(id) {
 	if (typeof id !== 'string' || !/^dn-\d+$/.test(id)) throw new Error('invalid hook id');
 	return id;
 }
+// A .NET search depth: a subset of t(ypes) m(ethods) f(ields) p(roperties).
+// Empty/undefined means "all". Unknown characters are dropped and duplicates
+// collapsed, so the result is always a subsequence of "tmfp".
+function checkDotnetDepth(depth) {
+	if (depth === undefined || depth === null || depth === '') return '';
+	if (typeof depth !== 'string' || depth.length > 16) throw new Error('invalid .NET search depth');
+	let out = '';
+	for (const c of 'tmfp') if (depth.indexOf(c) !== -1) out += c;
+	return out;
+}
 // ---- spawn arguments ----
 const MAX_PATH_CHARS = 4096;
 const MAX_ARGS_CHARS = 32768;
@@ -855,6 +865,11 @@ class FridaService extends EventEmitter {
 	}
 	async dotnetUnhook(id) { return this._dotnet('unhook', checkDotnetHookId(id)); }
 	async dotnetHits() { return this._dotnet('hits'); }
+	// dotnetSearch finds types/methods/fields/properties by name across every
+	// loaded assembly (read-only; depth chooses what is searched).
+	async dotnetSearch(query, depth) {
+		return this._dotnet('search', checkDotnetName(query, '.NET search query'), checkDotnetDepth(depth));
+	}
 
 	// ---- catching child processes ----
 	// With catching on, a process started by the attached process is held
@@ -1093,4 +1108,4 @@ class FridaService extends EventEmitter {
 	}
 }
 
-module.exports = { FridaService, routeMessage, parseDeviceSpec, toPlain, splitArgs };
+module.exports = { FridaService, routeMessage, parseDeviceSpec, toPlain, splitArgs, checkDotnetDepth };

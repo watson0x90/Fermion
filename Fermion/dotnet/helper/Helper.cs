@@ -247,6 +247,8 @@ namespace FermionDotNet
                     return Statics(Arg(req, bar, 1), Arg(req, bar, 2));
                 case "fields":
                     return Fields(Arg(req, bar, 1), Arg(req, bar, 2), Arg(req, bar, 3));
+                case "search":
+                    return Search(Arg(req, bar, 1), Arg(req, bar, 2));
                 default:
                     return "error|unknown request: " + verb;
             }
@@ -315,6 +317,82 @@ namespace FermionDotNet
         private const BindingFlags AllDeclared =
             BindingFlags.Public | BindingFlags.NonPublic |
             BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+        private static MethodInfo[] SafeMethods(Type t) { try { return t.GetMethods(AllDeclared); } catch { return new MethodInfo[0]; } }
+        private static FieldInfo[] SafeFields(Type t) { try { return t.GetFields(AllDeclared); } catch { return new FieldInfo[0]; } }
+        private static PropertyInfo[] SafeProperties(Type t) { try { return t.GetProperties(AllDeclared); } catch { return new PropertyInfo[0]; } }
+
+        private static bool IsGenerated(MemberInfo m)
+        {
+            try { return m.GetCustomAttributes(typeof(CompilerGeneratedAttribute), false).Length > 0; }
+            catch { return false; }
+        }
+
+        private const int MaxSearchHits = 500;
+
+        // search|<query>|<depth> -> one match per line across every loaded
+        // assembly:  assembly | typeFullName | member | kind | token
+        // kind is type/method/field/property; member is empty for a type row.
+        // depth is a subset of t(ypes) m(ethods) f(ields) p(roperties); empty
+        // means all. The match is a case-insensitive substring of the name.
+        // Capped at MaxSearchHits; on reaching the cap a final "|||truncated|0"
+        // line is appended so the agent can tell the operator the list was cut.
+        private static string Search(string query, string depth)
+        {
+            if (string.IsNullOrEmpty(query)) return "error|empty query";
+            bool all = string.IsNullOrEmpty(depth);
+            bool wantT = all || depth.IndexOf('t') >= 0;
+            bool wantM = all || depth.IndexOf('m') >= 0;
+            bool wantF = all || depth.IndexOf('f') >= 0;
+            bool wantP = all || depth.IndexOf('p') >= 0;
+            var sb = new StringBuilder();
+            int hits = 0;
+            bool truncated = false;
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                if (truncated) break;
+                string asmName;
+                try { if (asm.IsDynamic) continue; asmName = asm.GetName().Name; }
+                catch { continue; }
+                foreach (var t in SafeGetTypes(asm))
+                {
+                    if (truncated) break;
+                    string tf;
+                    try { tf = t.FullName; } catch { continue; }
+                    if (tf == null) continue;
+                    if (wantT && tf.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        sb.Append(asmName).Append('|').Append(tf).Append("||type|").Append(t.MetadataToken).Append('\n');
+                        if (++hits >= MaxSearchHits) { truncated = true; break; }
+                    }
+                    if (wantM && (truncated = Emit(sb, asmName, tf, "method", SafeMethods(t), query, ref hits))) break;
+                    if (wantF && (truncated = Emit(sb, asmName, tf, "field", SafeFields(t), query, ref hits))) break;
+                    if (wantP && (truncated = Emit(sb, asmName, tf, "property", SafeProperties(t), query, ref hits))) break;
+                }
+            }
+            if (truncated) sb.Append("|||truncated|0\n");
+            return sb.ToString();
+        }
+
+        // Append matching members of one kind; returns true when the cap is hit.
+        private static bool Emit(StringBuilder sb, string asmName, string tf, string kind, MemberInfo[] members, string query, ref int hits)
+        {
+            for (int i = 0; i < members.Length; i++)
+            {
+                var m = members[i];
+                try
+                {
+                    if (IsGenerated(m)) continue;
+                    var prop = m as PropertyInfo;
+                    if (prop != null && prop.GetIndexParameters().Length != 0) continue;
+                    if (m.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    sb.Append(asmName).Append('|').Append(tf).Append('|').Append(m.Name).Append('|').Append(kind).Append('|').Append(m.MetadataToken).Append('\n');
+                    if (++hits >= MaxSearchHits) return true;
+                }
+                catch { }
+            }
+            return false;
+        }
 
         // types|<assembly> -> one "typeFullName|methodCount" per line. Types with
         // no FullName (open generic parameters and the like) are skipped.

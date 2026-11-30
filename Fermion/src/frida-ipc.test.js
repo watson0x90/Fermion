@@ -76,7 +76,7 @@ test('the Hooks tab operations are allow-listed and forward their arguments', as
 
 test('the .NET operations are allow-listed and forward to the service', async () => {
   const { INVOKE_METHODS, createDispatch } = require('./frida-ipc.js');
-  const names = ['dotnetRuntime', 'dotnetLoad', 'dotnetAssemblies', 'dotnetTypes', 'dotnetMethods', 'dotnetStatics', 'dotnetFields', 'dotnetHook', 'dotnetUnhook', 'dotnetHits'];
+  const names = ['dotnetRuntime', 'dotnetLoad', 'dotnetAssemblies', 'dotnetTypes', 'dotnetMethods', 'dotnetStatics', 'dotnetFields', 'dotnetHook', 'dotnetUnhook', 'dotnetHits', 'dotnetSearch'];
   for (const m of names) assert.ok(INVOKE_METHODS.has(m), m);
   const seen = [];
   const service = Object.fromEntries(names.map((n) => [n, async (...a) => { seen.push([n, ...a]); return n; }]));
@@ -85,7 +85,8 @@ test('the .NET operations are allow-listed and forward to the service', async ()
   assert.equal(await dispatch('dotnetHook', 'TargetCore', 'App.Greeter', 100663297), 'dotnetHook');
   assert.equal(await dispatch('dotnetUnhook', 'dn-1'), 'dotnetUnhook');
   assert.equal(await dispatch('dotnetHits'), 'dotnetHits');
-  assert.deepEqual(seen, [['dotnetTypes', 'TargetCore'], ['dotnetHook', 'TargetCore', 'App.Greeter', 100663297], ['dotnetUnhook', 'dn-1'], ['dotnetHits']]);
+  assert.equal(await dispatch('dotnetSearch', 'Decrypt', 'tm'), 'dotnetSearch');
+  assert.deepEqual(seen, [['dotnetTypes', 'TargetCore'], ['dotnetHook', 'TargetCore', 'App.Greeter', 100663297], ['dotnetUnhook', 'dn-1'], ['dotnetHits'], ['dotnetSearch', 'Decrypt', 'tm']]);
 });
 
 test('child catching: the two operations are allow-listed and the child event is forwarded', async () => {

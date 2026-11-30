@@ -167,6 +167,7 @@ function buildApi(ipcRenderer) {
 			hook: (assembly, type, token) => invoke('dotnetHook', assembly, type, token),
 			unhook: (id) => invoke('dotnetUnhook', id),
 			hits: () => invoke('dotnetHits'),
+			search: (query, depth) => invoke('dotnetSearch', query, depth),
 		},
 		// Catching child processes of the attached process.
 		setChildGating: (enabled) => invoke('setChildGating', enabled),

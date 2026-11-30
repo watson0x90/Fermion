@@ -102,6 +102,24 @@ test('dotnet: assembly/type names carrying the request separators are rejected',
   await assert.rejects(() => svc.dotnetUnhook('dn-1; rm'), /hook id/i);
 });
 
+test('dotnet: checkDotnetDepth normalizes to the t/m/f/p subset and bounds length', () => {
+  const { checkDotnetDepth } = require('./frida-service.js');
+  assert.equal(checkDotnetDepth(''), '');
+  assert.equal(checkDotnetDepth(undefined), '');
+  assert.equal(checkDotnetDepth('xtp'), 'tp');       // unknown chars dropped
+  assert.equal(checkDotnetDepth('ttmm'), 'tm');      // deduped
+  assert.equal(checkDotnetDepth('pmft'), 'tmfp');    // canonical order
+  assert.throws(() => checkDotnetDepth('t'.repeat(50)), /depth/i);
+  assert.throws(() => checkDotnetDepth(123), /depth/i);
+});
+
+test('dotnet: a search query carrying the request separators is rejected', async () => {
+  const { FridaService } = require('./frida-service.js');
+  const svc = new FridaService();
+  await assert.rejects(() => svc.dotnetSearch('bad|query', ''), /invalid .*query/i);
+  await assert.rejects(() => svc.dotnetSearch('', ''), /empty/i);
+});
+
 test('evaluate: loads the REPL agent once per session and returns its result', async () => {
   const { svc, session } = attachedService();
   await svc.attach(4821);

@@ -248,6 +248,23 @@
 		return { items: items, total: items.length };
 	}
 
+	// search -> one "assembly|type|member|kind|token" per line; a final
+	// "|||truncated|0" marker means the helper hit its result cap.
+	function parseSearch(text) {
+		var items = [];
+		var truncated = false;
+		lines(text).forEach(function (line) {
+			var f = line.split('|');
+			if (f[3] === 'truncated') { truncated = true; return; }
+			items.push({ assembly: f[0] || '', type: f[1] || '', member: f[2] || '', kind: f[3] || '', token: parseInt(f[4], 10) || 0 });
+		});
+		return { items: items, total: items.length, truncated: truncated };
+	}
+
+	function search(query, depth) {
+		return parseSearch(request('search|' + query + '|' + (depth || '')));
+	}
+
 	// ---- hooking a method -------------------------------------------------
 
 	var MAX_HITS = 1000;        // newest calls kept for the UI to poll
@@ -361,6 +378,7 @@
 		hook: function (assembly, type, token) { return hook(assembly, type, token); },
 		unhook: function (id) { return unhook(id); },
 		hits: function () { return hits(); },
+		search: function (query, depth) { return search(query, depth); },
 	};
 
 	// Test seam: when a sentinel global is present (set by the unit test before
@@ -373,6 +391,7 @@
 		__DOTNET_TEST__.parseMethods = parseMethods;   // eslint-disable-line no-undef
 		__DOTNET_TEST__.parseStatics = parseStatics;   // eslint-disable-line no-undef
 		__DOTNET_TEST__.parseFields = parseFields;     // eslint-disable-line no-undef
+		__DOTNET_TEST__.parseSearch = parseSearch;     // eslint-disable-line no-undef
 		__DOTNET_TEST__.parseResolve = parseResolve;   // eslint-disable-line no-undef
 		__DOTNET_TEST__.decodeValue = decodeValue;     // eslint-disable-line no-undef
 		__DOTNET_TEST__.netString = netString;         // eslint-disable-line no-undef
