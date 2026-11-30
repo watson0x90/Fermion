@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -101,9 +102,21 @@ namespace FermionDotNet
                     return "ok|" + Environment.Version + "|" + SafeLocation(typeof(object).Assembly);
                 case "assemblies":
                     return Assemblies();
+                case "types":
+                    return Types(Arg(req, bar, 1));
+                case "methods":
+                    return Methods(Arg(req, bar, 1), Arg(req, bar, 2));
                 default:
                     return "error|unknown request: " + verb;
             }
+        }
+
+        // The n-th '|'-separated argument after the verb (1-based), or "".
+        private static string Arg(string req, int firstBar, int n)
+        {
+            if (firstBar < 0) return "";
+            var parts = req.Split('|');
+            return n < parts.Length ? parts[n] : "";
         }
 
         // One line per loaded assembly: short name | full name | location.
@@ -128,9 +141,85 @@ namespace FermionDotNet
             return sb.ToString();
         }
 
-        private static string SafeLocation(System.Reflection.Assembly asm)
+        private static string SafeLocation(Assembly asm)
         {
             try { return asm.Location ?? ""; } catch { return ""; }
+        }
+
+        // The loaded assembly whose simple name matches, or null.
+        private static Assembly FindAssembly(string name)
+        {
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try { if (!asm.IsDynamic && asm.GetName().Name == name) return asm; }
+                catch { }
+            }
+            return null;
+        }
+
+        // GetTypes() throws ReflectionTypeLoadException when some types can't
+        // load; keep the ones that did.
+        private static Type[] SafeGetTypes(Assembly asm)
+        {
+            try { return asm.GetTypes(); }
+            catch (ReflectionTypeLoadException e)
+            {
+                var ok = new System.Collections.Generic.List<Type>();
+                foreach (var t in e.Types) if (t != null) ok.Add(t);
+                return ok.ToArray();
+            }
+            catch { return new Type[0]; }
+        }
+
+        private const BindingFlags AllDeclared =
+            BindingFlags.Public | BindingFlags.NonPublic |
+            BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+        // types|<assembly> -> one "typeFullName|methodCount" per line. Types with
+        // no FullName (open generic parameters and the like) are skipped.
+        private static string Types(string asmName)
+        {
+            var asm = FindAssembly(asmName);
+            if (asm == null) return "error|assembly not found: " + asmName;
+            var sb = new StringBuilder();
+            foreach (var t in SafeGetTypes(asm))
+            {
+                try
+                {
+                    if (t.FullName == null) continue;
+                    int count = t.GetMethods(AllDeclared).Length;
+                    sb.Append(t.FullName).Append('|').Append(count).Append('\n');
+                }
+                catch { }
+            }
+            return sb.ToString();
+        }
+
+        // methods|<assembly>|<typeFullName> -> one line per declared method:
+        //   name | S or I | signature | metadataToken
+        // The token identifies the method for a later resolve-and-hook; the
+        // native address is not taken here (that would JIT every method).
+        private static string Methods(string asmName, string typeName)
+        {
+            var asm = FindAssembly(asmName);
+            if (asm == null) return "error|assembly not found: " + asmName;
+            Type type = null;
+            try { type = asm.GetType(typeName, false); } catch { }
+            if (type == null) return "error|type not found: " + typeName;
+            var sb = new StringBuilder();
+            foreach (var m in type.GetMethods(AllDeclared))
+            {
+                try
+                {
+                    if (m.GetCustomAttributes(typeof(CompilerGeneratedAttribute), false).Length > 0) continue;
+                    sb.Append(m.Name).Append('|')
+                      .Append(m.IsStatic ? "S" : "I").Append('|')
+                      .Append(m.ToString()).Append('|')
+                      .Append(m.MetadataToken).Append('\n');
+                }
+                catch { }
+            }
+            return sb.ToString();
         }
     }
 }

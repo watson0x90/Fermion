@@ -195,10 +195,38 @@
 		return { items: items, total: items.length };
 	}
 
+	// types -> one "typeFullName|methodCount" per line.
+	function parseTypes(text) {
+		return lines(text).map(function (line) {
+			var f = line.split('|');
+			return { fullName: f[0] || '', methods: parseInt(f[1], 10) || 0 };
+		});
+	}
+
+	// methods -> one "name|S or I|signature|token" per line.
+	function parseMethods(text) {
+		return lines(text).map(function (line) {
+			var f = line.split('|');
+			return { name: f[0] || '', isStatic: f[1] === 'S', signature: f[2] || '', token: parseInt(f[3], 10) || 0 };
+		});
+	}
+
+	function types(assembly) {
+		var items = parseTypes(request('types|' + assembly));
+		return { items: items, total: items.length };
+	}
+
+	function methods(assembly, type) {
+		var items = parseMethods(request('methods|' + assembly + '|' + type));
+		return { items: items, total: items.length };
+	}
+
 	rpc.exports = {
 		runtime: function () { return detect(); },
 		load: function (dllPath, runtimeConfig) { return load(dllPath, runtimeConfig); },
 		assemblies: function () { return assemblies(); },
+		types: function (assembly) { return types(assembly); },
+		methods: function (assembly, type) { return methods(assembly, type); },
 	};
 
 	// Test seam: when a sentinel global is present (set by the unit test before
@@ -207,6 +235,8 @@
 	if (typeof __DOTNET_TEST__ !== 'undefined') { // eslint-disable-line no-undef
 		__DOTNET_TEST__.parsePing = parsePing;         // eslint-disable-line no-undef
 		__DOTNET_TEST__.parseAssemblies = parseAssemblies; // eslint-disable-line no-undef
+		__DOTNET_TEST__.parseTypes = parseTypes;       // eslint-disable-line no-undef
+		__DOTNET_TEST__.parseMethods = parseMethods;   // eslint-disable-line no-undef
 		__DOTNET_TEST__.lines = lines;                 // eslint-disable-line no-undef
 	}
 })();

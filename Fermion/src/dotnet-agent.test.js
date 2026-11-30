@@ -132,6 +132,28 @@ test('assemblies() before load throws', () => {
   assert.throws(() => api.assemblies(), /not loaded/i);
 });
 
+test('types() and methods() build the request and parse the reply', () => {
+  const responses = {
+    ping: PING,
+    'types|TargetCore': 'App.Greeter|3\nApp.Program|2\n',
+    'methods|TargetCore|App.Greeter': 'Hello|I|System.String Hello(System.String)|100663297\nCtor|I|Void .ctor()|100663298\n',
+  };
+  const { api } = loadCoreCtx(responses);
+  api.load('d.dll', 'r.json');
+  const t = j(api.types('TargetCore'));
+  assert.equal(t.total, 2);
+  assert.deepEqual(t.items[0], { fullName: 'App.Greeter', methods: 3 });
+  const m = j(api.methods('TargetCore', 'App.Greeter'));
+  assert.equal(m.total, 2);
+  assert.deepEqual(m.items[0], { name: 'Hello', isStatic: false, signature: 'System.String Hello(System.String)', token: 100663297 });
+});
+
+test('a helper error reply from types() throws', () => {
+  const { api } = loadCoreCtx({ ping: PING, 'types|Nope': 'error|assembly not found: Nope' });
+  api.load('d.dll', 'r.json');
+  assert.throws(() => api.types('Nope'), /assembly not found/);
+});
+
 test('load throws on a non-.NET target', () => {
   const ctx = vm.createContext({
     rpc: {}, JSON, Number, String, Math, Array, Object, NULL,
@@ -164,5 +186,12 @@ test('parsers: ping and assemblies handle fields and blank lines', () => {
   assert.deepEqual(got, [
     { name: 'A', fullName: 'A, v1', location: 'C:\\a.dll' },
     { name: 'B', fullName: 'B, v2', location: '' },
+  ]);
+  assert.deepEqual(t.parseTypes('App.Greeter|3\nApp.Program|0\n'), [
+    { fullName: 'App.Greeter', methods: 3 },
+    { fullName: 'App.Program', methods: 0 },
+  ]);
+  assert.deepEqual(t.parseMethods('Add|S|Int32 Add(Int32, Int32)|42\n'), [
+    { name: 'Add', isStatic: true, signature: 'Int32 Add(Int32, Int32)', token: 42 },
   ]);
 });

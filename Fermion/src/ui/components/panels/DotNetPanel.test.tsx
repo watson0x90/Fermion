@@ -12,11 +12,18 @@ const ASMS = { items: [
   { name: 'TargetCore', fullName: 'TargetCore, Version=1.0.0.0', location: 'C:\\app\\TargetCore.dll' },
   { name: 'System.Private.CoreLib', fullName: 'System.Private.CoreLib, Version=9.0.0.0', location: 'C:\\dotnet\\System.Private.CoreLib.dll' },
 ], total: 2 };
+const TYPES = { items: [{ fullName: 'App.Greeter', methods: 3 }, { fullName: 'App.Program', methods: 2 }], total: 2 };
+const METHODS = { items: [
+  { name: 'Hello', isStatic: false, signature: 'System.String Hello(System.String)', token: 100663297 },
+  { name: 'Add', isStatic: true, signature: 'Int32 Add(Int32, Int32)', token: 100663298 },
+], total: 2 };
 function setup({ attached = true, active = true, runtime = { runtime: 'core', module: 'coreclr.dll', path: null, version: null }, load, assemblies = ASMS } = {} as any) {
   dotnet = {
     runtime: vi.fn(async () => runtime),
     load: vi.fn(load || (async () => ({ runtime: runtime.runtime, info: { version: '9.0.1', corlib: 'C:\\x' } }))),
     assemblies: vi.fn(async () => assemblies),
+    types: vi.fn(async () => TYPES),
+    methods: vi.fn(async () => METHODS),
   };
   (window as any).fermion = { dotnet };
   const store = configureStore({ reducer: { session, ui } });
@@ -68,20 +75,41 @@ test('.NET target offers a Load button; loading lists the assemblies', async () 
   fireEvent.click(screen.getByTestId('dotnet-load'));
   await waitFor(() => expect(dotnet.load).toHaveBeenCalled());
   await waitFor(() => {
-    const list = screen.getByTestId('dotnet-assemblies');
+    const list = screen.getByTestId('dotnet-list');
     expect(list).toHaveTextContent('TargetCore');
     expect(list).toHaveTextContent('System.Private.CoreLib');
   });
   expect(screen.getByTestId('dotnet-status')).toHaveTextContent(/Helper loaded/i);
 });
 
-test('the assembly filter narrows the list', async () => {
+test('drilling assembly -> type -> method, then back', async () => {
+  setup();
+  fireEvent.click(await screen.findByTestId('dotnet-load'));
+  // assemblies -> click one -> types
+  fireEvent.click(await screen.findByText('TargetCore'));
+  await waitFor(() => expect(dotnet.types).toHaveBeenCalledWith('TargetCore'));
+  await screen.findByText('App.Greeter');
+  expect(screen.getByTestId('dotnet-crumb')).toHaveTextContent(/TargetCore — types/);
+  // types -> click one -> methods
+  fireEvent.click(screen.getByText('App.Greeter'));
+  await waitFor(() => expect(dotnet.methods).toHaveBeenCalledWith('TargetCore', 'App.Greeter'));
+  await screen.findByText('Hello');
+  const list = screen.getByTestId('dotnet-list');
+  expect(list).toHaveTextContent('System.String Hello(System.String)');
+  expect(list).toHaveTextContent('static');
+  // back to types
+  fireEvent.click(screen.getByTestId('dotnet-back'));
+  await screen.findByText('App.Greeter');
+  expect(screen.getByTestId('dotnet-crumb')).toHaveTextContent(/types/);
+});
+
+test('the filter narrows the current level', async () => {
   setup();
   fireEvent.click(await screen.findByTestId('dotnet-load'));
   await screen.findByText('TargetCore');
   fireEvent.change(screen.getByTestId('dotnet-filter'), { target: { value: 'corelib' } });
   await waitFor(() => {
-    const list = screen.getByTestId('dotnet-assemblies');
+    const list = screen.getByTestId('dotnet-list');
     expect(list).toHaveTextContent('System.Private.CoreLib');
     expect(list).not.toHaveTextContent('TargetCore,');
   });
@@ -91,5 +119,5 @@ test('a load failure is shown and no list appears', async () => {
   setup({ load: async () => { throw new Error('Could not load the .NET helper: hostfxr 0x80008083'); } });
   fireEvent.click(await screen.findByTestId('dotnet-load'));
   await waitFor(() => expect(screen.getByTestId('dotnet-status')).toHaveTextContent(/Could not load/i));
-  expect(screen.queryByTestId('dotnet-assemblies')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('dotnet-list')).not.toBeInTheDocument();
 });

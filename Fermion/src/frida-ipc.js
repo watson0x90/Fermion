@@ -80,6 +80,11 @@ const INVOKE_METHODS = new Set([
 	// target's assemblies.
 	'dotnetLoad',
 	'dotnetAssemblies',
+	// dotnetTypes lists an assembly's types; dotnetMethods lists a type's
+	// methods with their metadata token and signature (names validated in the
+	// service). Both only ask the loaded helper; neither changes the target.
+	'dotnetTypes',
+	'dotnetMethods',
 ]);
 
 function createDispatch(service) {

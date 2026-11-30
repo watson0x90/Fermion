@@ -45,6 +45,16 @@ function checkThreadId(id) {
 	if (!Number.isSafeInteger(id) || id < 0) throw new Error('invalid thread id');
 	return id;
 }
+// A .NET assembly or type name from the renderer. '|' and newlines are the
+// helper's request separators, so a name carrying either is rejected rather
+// than allowed to corrupt the request.
+function checkDotnetName(value, what) {
+	if (typeof value !== 'string') throw new Error(what + ' must be a string');
+	if (!value) throw new Error(what + ' is empty');
+	if (value.length > 2048) throw new Error(what + ' is too long');
+	if (/[|\r\n]/.test(value)) throw new Error('invalid ' + what);
+	return value;
+}
 // ---- spawn arguments ----
 const MAX_PATH_CHARS = 4096;
 const MAX_ARGS_CHARS = 32768;
@@ -824,6 +834,8 @@ class FridaService extends EventEmitter {
 		return this._dotnet('load', dll, runtimeConfig);
 	}
 	async dotnetAssemblies() { return this._dotnet('assemblies'); }
+	async dotnetTypes(assembly) { return this._dotnet('types', checkDotnetName(assembly, 'assembly')); }
+	async dotnetMethods(assembly, type) { return this._dotnet('methods', checkDotnetName(assembly, 'assembly'), checkDotnetName(type, 'type')); }
 
 	// ---- catching child processes ----
 	// With catching on, a process started by the attached process is held
