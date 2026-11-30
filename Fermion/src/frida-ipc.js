@@ -85,9 +85,11 @@ const INVOKE_METHODS = new Set([
 	// service). Both only ask the loaded helper; neither changes the target.
 	'dotnetTypes',
 	'dotnetMethods',
-	// dotnetStatics reads a type's static fields and properties on demand (the
-	// helper reads them in managed code; the target's behaviour is unchanged).
+	// dotnetStatics reads a type's static fields and properties on demand;
+	// dotnetFields expands one static member's object into its instance fields.
+	// Both read in managed code; the target's behaviour is unchanged.
 	'dotnetStatics',
+	'dotnetFields',
 	// dotnetHook places an interceptor on a method's native entry (this changes
 	// the target); dotnetUnhook removes it; dotnetHits polls the recorded calls
 	// with their decoded arguments and return value (token/id validated in main).

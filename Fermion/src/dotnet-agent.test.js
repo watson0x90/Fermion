@@ -180,6 +180,24 @@ test('statics() parses fields and properties, keeping a value that contains a ba
   assert.equal(r.items[2].value, '{System.Byte[]}');
 });
 
+test('fields() expands a static member object one level', () => {
+  const { api } = loadCoreCtx({
+    ping: PING,
+    'fields|App|App.Config|Current': 'Host|System.String|localhost\nPort|System.Int32|8080\nInner|App.Sub|{App.Sub}\n',
+  });
+  api.load('d.dll', 'r.json');
+  const r = j(api.fields('App', 'App.Config', 'Current'));
+  assert.equal(r.total, 3);
+  assert.deepEqual(r.items[0], { name: 'Host', typeName: 'System.String', value: 'localhost' });
+  assert.equal(r.items[2].value, '{App.Sub}');
+});
+
+test('fields() surfaces a null-member error', () => {
+  const { api } = loadCoreCtx({ ping: PING, 'fields|App|T|M': 'error|the member is null' });
+  api.load('d.dll', 'r.json');
+  assert.throws(() => api.fields('App', 'T', 'M'), /null/);
+});
+
 test('a helper error reply from types() throws', () => {
   const { api } = loadCoreCtx({ ping: PING, 'types|Nope': 'error|assembly not found: Nope' });
   api.load('d.dll', 'r.json');

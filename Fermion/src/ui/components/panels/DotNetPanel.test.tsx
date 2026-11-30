@@ -27,6 +27,11 @@ function setup({ attached = true, active = true, runtime = { runtime: 'core', mo
     statics: vi.fn(async () => ({ items: [
       { name: 'Count', kind: 'field', typeName: 'System.Int32', value: '7' },
       { name: 'Name', kind: 'property', typeName: 'System.String', value: 'fermion' },
+      { name: 'Current', kind: 'property', typeName: 'App.Config', value: '{App.Config}' },
+    ], total: 3 })),
+    fields: vi.fn(async () => ({ items: [
+      { name: 'Host', typeName: 'System.String', value: 'localhost' },
+      { name: 'Port', typeName: 'System.Int32', value: '8080' },
     ], total: 2 })),
     hook: vi.fn(async (_a: string, _t: string, token: number) => ({ id: 'dn-' + token, address: '0x1000', isStatic: token === 100663298, returnType: 'System.String', params: ['System.String'] })),
     unhook: vi.fn(async () => ({ removed: true })),
@@ -159,6 +164,22 @@ test('the Statics toggle reads and shows static field/property values', async ()
   // back to methods
   fireEvent.click(screen.getByTestId('dotnet-view-methods'));
   await waitFor(() => expect(screen.getByTestId('dotnet-list')).toHaveTextContent('Hello'));
+});
+
+test('a complex static value expands to its instance fields', async () => {
+  await drillToMethods();
+  fireEvent.click(screen.getByTestId('dotnet-view-statics'));
+  const row = await screen.findByTestId('dotnet-static-Current');
+  expect(screen.queryByTestId('dotnet-fields-Current')).not.toBeInTheDocument();
+  fireEvent.click(row);
+  await waitFor(() => expect(dotnet.fields).toHaveBeenCalledWith('TargetCore', 'App.Greeter', 'Current'));
+  const fields = await screen.findByTestId('dotnet-fields-Current');
+  expect(fields).toHaveTextContent('Host');
+  expect(fields).toHaveTextContent('localhost');
+  expect(fields).toHaveTextContent('8080');
+  // collapse (re-query: the row is re-parented when expanded)
+  fireEvent.click(screen.getByTestId('dotnet-static-Current'));
+  await waitFor(() => expect(screen.queryByTestId('dotnet-fields-Current')).not.toBeInTheDocument());
 });
 
 test('unhooking removes it from the Hooked list', async () => {

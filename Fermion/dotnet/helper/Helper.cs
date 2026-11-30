@@ -145,6 +145,47 @@ namespace FermionDotNet
             return sb.ToString();
         }
 
+        // fields|<asm>|<type>|<staticMember> -> one level of instance fields of
+        // the object currently held by that static field/property:
+        //   name | declaredType | value
+        // The object is read fresh from the static member each call, so no
+        // managed reference is held across calls (safe against GC moves). This
+        // is the no-hook path only; reading an object's fields from a live
+        // pointer captured at a hook is not done (the pointer can move).
+        private static string Fields(string asmName, string typeName, string member)
+        {
+            var asm = FindAssembly(asmName);
+            if (asm == null) return "error|assembly not found: " + asmName;
+            Type type = null;
+            try { type = asm.GetType(typeName, false); } catch { }
+            if (type == null) return "error|type not found: " + typeName;
+            object o;
+            try
+            {
+                var f = type.GetField(member, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly);
+                if (f != null) o = f.GetValue(null);
+                else
+                {
+                    var p = type.GetProperty(member, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly);
+                    if (p == null || !p.CanRead || p.GetIndexParameters().Length != 0) return "error|no readable static member: " + member;
+                    o = p.GetValue(null);
+                }
+            }
+            catch (Exception e) { return "error|" + Clean(e.Message); }
+            if (o == null) return "error|the member is null";
+            var sb = new StringBuilder();
+            foreach (var f in o.GetType().GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+            {
+                try
+                {
+                    if (f.GetCustomAttributes(typeof(CompilerGeneratedAttribute), false).Length > 0) continue;
+                    sb.Append(f.Name).Append('|').Append(TypeName(f.FieldType)).Append('|').Append(Describe(f.GetValue(o))).Append('\n');
+                }
+                catch (Exception e) { sb.Append(f.Name).Append('|').Append(TypeName(f.FieldType)).Append("|(unreadable: ").Append(Clean(e.Message)).Append(")\n"); }
+            }
+            return sb.ToString();
+        }
+
         // A display string for a value. Simple types are shown as text; anything
         // else is shown as its runtime type name so no arbitrary ToString runs.
         private static string Describe(object v)
@@ -204,6 +245,8 @@ namespace FermionDotNet
                     return Resolve(Arg(req, bar, 1), Arg(req, bar, 2), Arg(req, bar, 3));
                 case "statics":
                     return Statics(Arg(req, bar, 1), Arg(req, bar, 2));
+                case "fields":
+                    return Fields(Arg(req, bar, 1), Arg(req, bar, 2), Arg(req, bar, 3));
                 default:
                     return "error|unknown request: " + verb;
             }

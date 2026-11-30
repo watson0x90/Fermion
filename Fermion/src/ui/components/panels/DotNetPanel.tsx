@@ -12,6 +12,7 @@ interface Assembly { name: string; fullName: string; location: string; }
 interface TypeRow { fullName: string; methods: number }
 interface MethodRow { name: string; isStatic: boolean; signature: string; token: number }
 interface StaticRow { name: string; kind: string; typeName: string; value: string }
+interface FieldRow { name: string; typeName: string; value: string }
 type Level = 'assemblies' | 'types' | 'methods';
 type MView = 'methods' | 'statics';
 
@@ -56,6 +57,8 @@ export function DotNetPanel() {
   const [level, setLevel] = useState<Level>('assemblies');
   const [mview, setMview] = useState<MView>('methods');
   const [statics, setStatics] = useState<StaticRow[]>([]);
+  const [expandMember, setExpandMember] = useState('');
+  const [expandItems, setExpandItems] = useState<FieldRow[]>([]);
   const [selAsm, setSelAsm] = useState('');
   const [selType, setSelType] = useState('');
   const [filter, setFilter] = useState('');
@@ -106,10 +109,20 @@ export function DotNetPanel() {
   }), [run, selAsm]);
 
   const showStatics = useCallback(() => run(async () => {
-    setMview('statics'); setFilter('');
+    setMview('statics'); setFilter(''); setExpandMember(''); setExpandItems([]);
     const dotnet = api(); if (!dotnet) return;
     setStatics((await dotnet.statics(selAsm, selType))?.items || []);
   }), [run, selAsm, selType]);
+
+  // Expand one static member's object into its instance fields (one level).
+  const toggleExpand = useCallback((member: string) => {
+    if (expandMember === member) { setExpandMember(''); setExpandItems([]); return; }
+    void run(async () => {
+      const dotnet = api(); if (!dotnet) return;
+      const r = await dotnet.fields(selAsm, selType, member);
+      setExpandItems(r?.items || []); setExpandMember(member);
+    });
+  }, [run, selAsm, selType, expandMember]);
 
   const back = useCallback(() => {
     setFilter('');
@@ -246,13 +259,41 @@ export function DotNetPanel() {
 
           {level === 'methods' && mview === 'statics' && (shownStatics.length === 0
             ? <div className="dotnet-empty">{statics.length === 0 ? 'This type has no readable static fields or properties.' : 'No static members match the filter.'}</div>
-            : shownStatics.map((s) => (
-              <div className="dotnet-row dotnet-static" key={s.kind + ':' + s.name} title={`${s.typeName} ${s.name}`}>
-                <span className="dotnet-static-name">{s.name}</span>
-                <span className="dotnet-static-value">{s.value}</span>
-                <span className="dotnet-static-type">{s.kind === 'property' ? 'prop' : 'field'} · {s.typeName}</span>
-              </div>
-            )))}
+            : shownStatics.map((s) => {
+              const complex = /^\{.*\}$/.test(s.value);
+              const open = expandMember === s.name;
+              const row = complex
+                ? (
+                  <button className="dotnet-row dotnet-static expandable" key={s.kind + ':' + s.name} title={`${s.typeName} ${s.name}`} onClick={() => toggleExpand(s.name)} data-testid={`dotnet-static-${s.name}`}>
+                    <span className="dotnet-static-name"><Icon name="chevron" size={11} className={open ? 'open' : ''} />{s.name}</span>
+                    <span className="dotnet-static-value">{s.value}</span>
+                    <span className="dotnet-static-type">{s.kind === 'property' ? 'prop' : 'field'} · {s.typeName}</span>
+                  </button>
+                )
+                : (
+                  <div className="dotnet-row dotnet-static" key={s.kind + ':' + s.name} title={`${s.typeName} ${s.name}`}>
+                    <span className="dotnet-static-name">{s.name}</span>
+                    <span className="dotnet-static-value">{s.value}</span>
+                    <span className="dotnet-static-type">{s.kind === 'property' ? 'prop' : 'field'} · {s.typeName}</span>
+                  </div>
+                );
+              if (!open) return row;
+              return (
+                <div key={s.kind + ':' + s.name + ':wrap'}>
+                  {row}
+                  <div className="dotnet-fields" data-testid={`dotnet-fields-${s.name}`}>
+                    {expandItems.length === 0
+                      ? <div className="dotnet-empty">No instance fields.</div>
+                      : expandItems.map((fld) => (
+                        <div className="dotnet-row dotnet-field" key={fld.name} title={`${fld.typeName} ${fld.name}`}>
+                          <span className="dotnet-field-name">{fld.name}</span>
+                          <span className="dotnet-field-value">{fld.value}</span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              );
+            }))}
         </div>
       )}
 

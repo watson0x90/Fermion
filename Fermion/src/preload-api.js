@@ -163,6 +163,7 @@ function buildApi(ipcRenderer) {
 			types: (assembly) => invoke('dotnetTypes', assembly),
 			methods: (assembly, type) => invoke('dotnetMethods', assembly, type),
 			statics: (assembly, type) => invoke('dotnetStatics', assembly, type),
+			fields: (assembly, type, member) => invoke('dotnetFields', assembly, type, member),
 			hook: (assembly, type, token) => invoke('dotnetHook', assembly, type, token),
 			unhook: (id) => invoke('dotnetUnhook', id),
 			hits: () => invoke('dotnetHits'),
