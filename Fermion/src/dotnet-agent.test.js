@@ -164,7 +164,20 @@ test('types() and methods() build the request and parse the reply', () => {
   assert.deepEqual(t.items[0], { fullName: 'App.Greeter', methods: 3 });
   const m = j(api.methods('TargetCore', 'App.Greeter'));
   assert.equal(m.total, 2);
-  assert.deepEqual(m.items[0], { name: 'Hello', isStatic: false, signature: 'System.String Hello(System.String)', token: 100663297 });
+  assert.deepEqual(m.items[0], { name: 'Hello', isStatic: false, signature: 'System.String Hello(System.String)', token: 100663297, flags: '', hookable: true });
+});
+
+test('parseMethods reads modifier flags and hookability, staying back-compatible', () => {
+  const { test: t } = loadCoreCtx({ ping: PING });
+  assert.deepEqual(t.parseMethods('Hello|I|System.String Hello(System.String)|100663297|hv\n'), [
+    { name: 'Hello', isStatic: false, signature: 'System.String Hello(System.String)', token: 100663297, flags: 'hv', hookable: true },
+  ]);
+  assert.equal(t.parseMethods('Open|I|T Open[T]()|7|g\n')[0].hookable, false);   // open generic: not hookable
+  assert.equal(t.parseMethods('Make|I|Void Make()|8|a\n')[0].hookable, false);   // abstract: not hookable
+  // An old-format (4-field) line defaults to hookable with no flags.
+  assert.deepEqual(t.parseMethods('Add|S|Int32 Add(Int32, Int32)|42\n'), [
+    { name: 'Add', isStatic: true, signature: 'Int32 Add(Int32, Int32)', token: 42, flags: '', hookable: true },
+  ]);
 });
 
 test('statics() parses fields and properties, keeping a value that contains a bar', () => {
@@ -314,7 +327,7 @@ test('parsers: ping and assemblies handle fields and blank lines', () => {
     { fullName: 'App.Program', methods: 0 },
   ]);
   assert.deepEqual(t.parseMethods('Add|S|Int32 Add(Int32, Int32)|42\n'), [
-    { name: 'Add', isStatic: true, signature: 'Int32 Add(Int32, Int32)', token: 42 },
+    { name: 'Add', isStatic: true, signature: 'Int32 Add(Int32, Int32)', token: 42, flags: '', hookable: true },
   ]);
 });
 

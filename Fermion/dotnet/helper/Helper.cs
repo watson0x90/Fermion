@@ -415,9 +415,10 @@ namespace FermionDotNet
         }
 
         // methods|<assembly>|<typeFullName> -> one line per declared method:
-        //   name | S or I | signature | metadataToken
+        //   name | S or I | signature | metadataToken | flags
         // The token identifies the method for a later resolve-and-hook; the
-        // native address is not taken here (that would JIT every method).
+        // native address is not taken here (that would JIT every method). flags
+        // (see MethodFlags) tell the UI the modifiers and whether it's hookable.
         private static string Methods(string asmName, string typeName)
         {
             var asm = FindAssembly(asmName);
@@ -434,10 +435,26 @@ namespace FermionDotNet
                     sb.Append(m.Name).Append('|')
                       .Append(m.IsStatic ? "S" : "I").Append('|')
                       .Append(m.ToString()).Append('|')
-                      .Append(m.MetadataToken).Append('\n');
+                      .Append(m.MetadataToken).Append('|')
+                      .Append(MethodFlags(m)).Append('\n');
                 }
                 catch { }
             }
+            return sb.ToString();
+        }
+
+        // A compact flag string for a method: h(ookable) v(irtual) a(bstract)
+        // g(eneric) y(async). "hookable" matches what Resolve will accept: a
+        // concrete, closed method. At least one of h/a/g is always present.
+        private static string MethodFlags(MethodInfo m)
+        {
+            var sb = new StringBuilder(5);
+            if (!m.IsAbstract && !m.ContainsGenericParameters) sb.Append('h');
+            if (m.IsVirtual && !m.IsFinal) sb.Append('v');
+            if (m.IsAbstract) sb.Append('a');
+            if (m.IsGenericMethodDefinition || m.ContainsGenericParameters) sb.Append('g');
+            try { if (m.GetCustomAttributes(typeof(AsyncStateMachineAttribute), false).Length > 0) sb.Append('y'); }
+            catch { }
             return sb.ToString();
         }
     }

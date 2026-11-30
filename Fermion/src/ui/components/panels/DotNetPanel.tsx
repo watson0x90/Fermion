@@ -10,7 +10,7 @@ type Runtime = 'framework' | 'core' | 'none';
 interface RuntimeInfo { runtime: Runtime; module: string | null; path: string | null; version: string | null; }
 interface Assembly { name: string; fullName: string; location: string; }
 interface TypeRow { fullName: string; methods: number }
-interface MethodRow { name: string; isStatic: boolean; signature: string; token: number }
+interface MethodRow { name: string; isStatic: boolean; signature: string; token: number; flags?: string; hookable?: boolean }
 interface StaticRow { name: string; kind: string; typeName: string; value: string }
 interface FieldRow { name: string; typeName: string; value: string }
 interface SearchHit { assembly: string; type: string; member: string; kind: string; token: number }
@@ -30,6 +30,13 @@ function showVal(v: Val): string {
   if (typeof v === 'string') return v;
   if (typeof v === 'boolean') return v ? 'true' : 'false';
   return String(v);
+}
+
+// A method's compact flag string ("hvagy") to readable modifier labels.
+const FLAG_LABELS: Record<string, string> = { v: 'virtual', a: 'abstract', g: 'generic', y: 'async' };
+function modifierBadges(flags?: string): string[] {
+  if (!flags) return [];
+  return ['v', 'a', 'g', 'y'].filter((c) => flags.indexOf(c) !== -1).map((c) => FLAG_LABELS[c]);
 }
 
 function describe(info: RuntimeInfo): string {
@@ -325,8 +332,16 @@ export function DotNetPanel() {
             : shownMethods.map((m) => (
               <div className="dotnet-row dotnet-method" key={m.token} title={m.signature}>
                 <span className={'dotnet-badge' + (m.isStatic ? ' s' : ' i')}>{m.isStatic ? 'static' : 'instance'}</span>
-                <span className="dotnet-method-name">{m.name}</span>
-                <button className="dotnet-hookbtn" data-testid={`dotnet-hook-${m.token}`} title="Hook this method" onClick={() => void hookMethod(m)}>
+                <span className="dotnet-method-name">
+                  {m.name}
+                  {modifierBadges(m.flags).map((label) => (
+                    <span className="dotnet-mod" key={label}>{label}</span>
+                  ))}
+                </span>
+                <button className="dotnet-hookbtn" data-testid={`dotnet-hook-${m.token}`}
+                  disabled={m.hookable === false}
+                  title={m.hookable === false ? 'This method can’t be hooked (abstract or open generic).' : 'Hook this method'}
+                  onClick={() => void hookMethod(m)}>
                   <Icon name="hook" size={12} />Hook
                 </button>
                 <span className="dotnet-method-sig">{m.signature}</span>

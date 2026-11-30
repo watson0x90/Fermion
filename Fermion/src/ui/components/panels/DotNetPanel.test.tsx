@@ -14,9 +14,10 @@ const ASMS = { items: [
 ], total: 2 };
 const TYPES = { items: [{ fullName: 'App.Greeter', methods: 3 }, { fullName: 'App.Program', methods: 2 }], total: 2 };
 const METHODS = { items: [
-  { name: 'Hello', isStatic: false, signature: 'System.String Hello(System.String)', token: 100663297 },
-  { name: 'Add', isStatic: true, signature: 'Int32 Add(Int32, Int32)', token: 100663298 },
-], total: 2 };
+  { name: 'Hello', isStatic: false, signature: 'System.String Hello(System.String)', token: 100663297, flags: 'hv', hookable: true },
+  { name: 'Add', isStatic: true, signature: 'Int32 Add(Int32, Int32)', token: 100663298, flags: 'h', hookable: true },
+  { name: 'Open', isStatic: false, signature: 'T Open[T]()', token: 100663299, flags: 'g', hookable: false },
+], total: 3 };
 function setup({ attached = true, active = true, runtime = { runtime: 'core', module: 'coreclr.dll', path: null, version: null }, load, assemblies = ASMS } = {} as any) {
   dotnet = {
     runtime: vi.fn(async () => runtime),
@@ -158,6 +159,13 @@ test('hooking a method lists it under Hooked and streams decoded calls', async (
   await waitFor(() => expect(hooks).toHaveTextContent('App.Greeter.Hello'));
   await waitFor(() => expect(hooks).toHaveTextContent('3 calls'));
   await waitFor(() => expect(screen.getByTestId('dotnet-calls')).toHaveTextContent('(frida) → hi frida'));
+});
+
+test('a non-hookable method cannot be hooked and shows a modifier badge', async () => {
+  await drillToMethods();
+  expect(screen.getByTestId('dotnet-hook-100663299')).toBeDisabled();
+  expect(screen.getByTestId('dotnet-hook-100663297')).not.toBeDisabled();
+  expect(screen.getByTestId('dotnet-list')).toHaveTextContent(/generic/i);
 });
 
 test('the Statics toggle reads and shows static field/property values', async () => {

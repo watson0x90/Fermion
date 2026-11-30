@@ -701,6 +701,9 @@ button.dotnet-row:hover { background: var(--elev); }
 .dotnet-badge { grid-row: span 2; align-self: center; font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); text-align: center; }
 .dotnet-badge.s { color: var(--accent); border-color: var(--accent); }
 .dotnet-method-name { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-mod { font-family: var(--sans, inherit); font-size: 9px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; margin-left: 5px; }
+.dotnet-hookbtn:disabled { opacity: .4; cursor: not-allowed; }
+.dotnet-hookbtn:disabled:hover { color: var(--muted); border-color: var(--border); }
 .dotnet-method-sig { grid-column: 2 / span 2; grid-row: 2; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dotnet-hookbtn { grid-column: 3; grid-row: 1; align-self: center; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--muted); background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 1px 7px; cursor: pointer; }
 .dotnet-hookbtn:hover { color: var(--fg); border-color: var(--accent); }

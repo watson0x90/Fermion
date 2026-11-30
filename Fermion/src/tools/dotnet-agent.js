@@ -203,11 +203,17 @@
 		});
 	}
 
-	// methods -> one "name|S or I|signature|token" per line.
+	// methods -> one "name|S or I|signature|token|flags" per line. flags is a
+	// subset of h(ookable) v(irtual) a(bstract) g(eneric) y(async); an older
+	// 4-field line (no flags) is treated as hookable with no modifiers.
 	function parseMethods(text) {
 		return lines(text).map(function (line) {
 			var f = line.split('|');
-			return { name: f[0] || '', isStatic: f[1] === 'S', signature: f[2] || '', token: parseInt(f[3], 10) || 0 };
+			var flags = f[4] || '';
+			return {
+				name: f[0] || '', isStatic: f[1] === 'S', signature: f[2] || '', token: parseInt(f[3], 10) || 0,
+				flags: flags, hookable: f.length < 5 ? true : flags.indexOf('h') >= 0,
+			};
 		});
 	}
 
