@@ -32,6 +32,11 @@ Fermion/src/renderer.bundle.css.map
 # REPL help index (generated from @types/frida-gum by npm run build)
 Fermion/src/frida-help.json
 
+# .NET helper: build artifacts (built via npm run build:dotnet, not committed)
+Fermion/dotnet/helper/bin/
+Fermion/dotnet/helper/obj/
+Fermion/resources/dotnet/
+
 
 # Research Folder
 references/

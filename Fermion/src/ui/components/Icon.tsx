@@ -5,7 +5,7 @@
 export type IconName =
   | 'mark' | 'session' | 'graph' | 'tree' | 'inspect' | 'docs' | 'info' | 'gear'
   | 'hook' | 'box' | 'refresh' | 'play' | 'reload' | 'stop' | 'follow' | 'clear' | 'save' | 'floppy'
-  | 'search' | 'wrap' | 'expand' | 'popout' | 'dock' | 'chevron' | 'plus' | 'folder' | 'clock' | 'saveas' | 'tick' | 'min' | 'max' | 'unmax' | 'close';
+  | 'search' | 'wrap' | 'expand' | 'popout' | 'dock' | 'chevron' | 'plus' | 'folder' | 'clock' | 'saveas' | 'tick' | 'min' | 'max' | 'unmax' | 'close' | 'dotnet';
 
 const P: Record<IconName, React.ReactNode> = {
   mark: (<><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none" /><ellipse cx="12" cy="12" rx="10" ry="4.3" /><ellipse cx="12" cy="12" rx="10" ry="4.3" transform="rotate(60 12 12)" /><ellipse cx="12" cy="12" rx="10" ry="4.3" transform="rotate(120 12 12)" /></>),
@@ -41,6 +41,8 @@ const P: Record<IconName, React.ReactNode> = {
   max: (<rect x="5" y="5" width="14" height="14" rx="1.5" />),
   unmax: (<><rect x="7" y="7" width="12" height="12" rx="1.5" /><path d="M5 15V6a1 1 0 011-1h9" /></>),
   close: (<path d="M6 6l12 12M18 6L6 18" />),
+  // Managed code: braces around a dot.
+  dotnet: (<><path d="M9 4C6 4 6 8 4 8c2 0 2 4 5 4M15 4c3 0 3 4 5 4-2 0-2 4-5 4" /><path d="M9 16C6 16 6 20 4 20M15 16c3 0 3 4 5 4" opacity=".55" /><circle cx="12" cy="8" r="1.3" fill="currentColor" stroke="none" /></>),
 };
 
 export function Icon({ name, size = '1em', className }: { name: IconName; size?: number | string; className?: string }) {

@@ -665,6 +665,90 @@ input.mini.refs-address:focus, input.mini.refs-module:focus { border-color: var(
 .watch-stack-head { padding: 6px 12px; font-size: 11.5px; color: var(--muted); }
 .watch-frame { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 
+/* .NET tab */
+.dotnet-tab { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.dotnet-head { flex: 0 0 auto; flex-wrap: wrap; row-gap: 6px; }
+.dotnet-status { color: var(--fg); font-size: 11.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dotnet-note { flex: 0 0 auto; padding: 5px 12px; font-size: 10.5px; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--chrome); }
+.dotnet-nav, .dotnet-search { flex: 0 0 auto; }
+.dotnet-search { gap: 7px; flex-wrap: wrap; }
+.dotnet-search input.mini { height: 26px; font-size: 11.5px; color: var(--fg); background: var(--elev); border: 1px solid var(--border); border-radius: 6px; padding: 0 7px; outline: 0; min-width: 140px; }
+.dotnet-search input.mini:focus { border-color: var(--accent); }
+.dotnet-depth { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.dotnet-depth input { margin: 0; }
+.dotnet-trunc { padding: 5px 12px; font-size: 10.5px; color: var(--warn, var(--accent)); border-bottom: 1px solid var(--border); }
+.dotnet-result { grid-template-columns: 70px minmax(0, 1.6fr) minmax(0, 1fr); }
+.dotnet-result-name { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-result-asm { font-size: 11px; color: var(--muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-badge.k-type { color: var(--accent); border-color: var(--accent); }
+.dotnet-nav input.mini { height: 26px; font-size: 11.5px; color: var(--fg); background: var(--elev); border: 1px solid var(--border); border-radius: 6px; padding: 0 7px; outline: 0; flex: 0 1 200px; min-width: 110px; }
+.dotnet-nav input.mini:focus { border-color: var(--accent); }
+.dotnet-crumb { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.dotnet-list { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.dotnet-empty { padding: 10px 12px; font-size: 11.5px; color: var(--muted); }
+
+/* rows (assemblies/types are buttons, methods are static) */
+.dotnet-row { display: grid; align-items: baseline; column-gap: 10px; width: 100%; text-align: left; padding: 4px 12px; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--fg); font: inherit; }
+button.dotnet-row { cursor: pointer; }
+button.dotnet-row:hover { background: var(--elev); }
+.dotnet-asm { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.dotnet-asm-name { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-asm-loc { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-type { grid-template-columns: minmax(0, 1fr) 48px 24px; }
+.dotnet-type-open { min-width: 0; text-align: left; background: transparent; border: 0; color: var(--fg); font: inherit; padding: 0; cursor: pointer; overflow: hidden; }
+.dotnet-type-name { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.dotnet-info-toggle { align-self: center; background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 0; display: inline-flex; }
+.dotnet-info-toggle:hover { color: var(--fg); }
+.dotnet-info-toggle svg.open { transform: rotate(90deg); }
+.dotnet-typeinfo { padding: 4px 12px 6px 24px; border-bottom: 1px solid var(--border); background: var(--chrome); font-size: 11px; }
+.dotnet-ti-kind { font-family: var(--mono); color: var(--fg); overflow: hidden; text-overflow: ellipsis; }
+.dotnet-ti-line { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-count { font-size: 11px; color: var(--muted); text-align: right; }
+.dotnet-method { grid-template-columns: 62px minmax(0, 1fr) auto; row-gap: 1px; }
+.dotnet-badge { grid-row: span 2; align-self: center; font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); text-align: center; }
+.dotnet-badge.s { color: var(--accent); border-color: var(--accent); }
+.dotnet-method-name { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-mod { font-family: var(--sans, inherit); font-size: 9px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; margin-left: 5px; }
+.dotnet-hookbtn:disabled { opacity: .4; cursor: not-allowed; }
+.dotnet-hookbtn:disabled:hover { color: var(--muted); border-color: var(--border); }
+.dotnet-method-sig { grid-column: 2 / span 2; grid-row: 2; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-hookbtn { grid-column: 3; grid-row: 1; align-self: center; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--muted); background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 1px 7px; cursor: pointer; }
+.dotnet-hookbtn:hover { color: var(--fg); border-color: var(--accent); }
+.dotnet-head svg.flip, .dotnet-nav svg.flip { transform: rotate(180deg); }
+
+/* Methods / Statics toggle */
+.dotnet-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.dotnet-segbtn { font-size: 10.5px; color: var(--muted); background: transparent; border: 0; padding: 2px 9px; cursor: pointer; }
+.dotnet-segbtn + .dotnet-segbtn { border-left: 1px solid var(--border); }
+.dotnet-segbtn.on { background: var(--elev); color: var(--fg); }
+
+/* static fields/properties */
+.dotnet-static { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); row-gap: 1px; }
+.dotnet-static-name { font-family: var(--mono); font-size: 11.5px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-static-value { font-family: var(--mono); font-size: 11.5px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-static-type { grid-column: 1 / span 2; grid-row: 2; font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.dotnet-static.expandable { width: 100%; text-align: left; background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
+button.dotnet-static.expandable:hover { background: var(--elev); }
+.dotnet-static-name svg { vertical-align: -1px; margin-right: 3px; color: var(--muted); transition: transform .12s ease; }
+.dotnet-static-name svg.open { transform: rotate(90deg); }
+.dotnet-fields { background: var(--chrome); border-bottom: 1px solid var(--border); }
+.dotnet-field { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); padding-left: 26px; border-bottom: 0; }
+.dotnet-field-name { font-family: var(--mono); font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-field-value { font-family: var(--mono); font-size: 11px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* hooked methods + recorded calls */
+.dotnet-hooks { flex: 0 1 45%; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border); background: var(--panel); }
+.dotnet-hooks-head { flex: 0 0 auto; padding: 5px 12px 3px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.dotnet-hooked-row { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto 22px; column-gap: 8px; align-items: center; padding: 2px 12px; }
+.dotnet-hooked-name { font-family: var(--mono); font-size: 11.5px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-hooked-count { font-size: 11px; color: var(--muted); }
+.dotnet-unhook { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; }
+.dotnet-unhook:hover { color: var(--fg); background: var(--elev); }
+.dotnet-calls { flex: 1 1 auto; min-height: 0; overflow: auto; border-top: 1px solid var(--border); margin-top: 3px; }
+.dotnet-call { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: 10px; align-items: baseline; padding: 2px 12px; }
+.dotnet-call-name { font-family: var(--mono); font-size: 11px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotnet-call-args { font-family: var(--mono); font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Hook presets */
 .preset-note { display: flex; gap: 8px; align-items: flex-start; }
 .preset-note span { flex: 1; min-width: 0; }

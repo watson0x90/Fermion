@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Fermion's managed .NET helper.
+
+    One plain netstandard2.0 class library, no DllExport and no native build
+    step. It is loaded into the target by Fermion's .NET agent through the
+    runtime that is already running there (mscoree on .NET Framework, hostfxr
+    on modern .NET), so the same DLL serves both runtimes.
+
+    netstandard2.0 is deliberate: it loads into .NET Framework 4.7.2+ and into
+    modern .NET alike. LangVersion is pinned so the build does not depend on the
+    SDK's default C# version. Scope: Windows, 64-bit targets.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <AssemblyName>FermionDotNetHelper</AssemblyName>
+    <RootNamespace>FermionDotNet</RootNamespace>
+    <LangVersion>7.3</LangVersion>
+    <Deterministic>true</Deterministic>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Nullable>disable</Nullable>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Company>Fermion</Company>
+    <Product>Fermion .NET helper</Product>
+  </PropertyGroup>
+
+</Project>

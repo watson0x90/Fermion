@@ -5,6 +5,7 @@ import { GraphPanel } from './GraphPanel';
 import { ReplPanel } from './panels/ReplPanel';
 import { HooksPanel } from './panels/HooksPanel';
 import { InspectorPanel } from './panels/InspectorPanel';
+import { DotNetPanel } from './panels/DotNetPanel';
 import { ProcessTreePanel } from './panels/ProcessTreePanel';
 import { Icon, IconName } from './Icon';
 
@@ -15,6 +16,7 @@ const TABS: { id: ToolboxTab; label: string; icon: IconName }[] = [
   { id: 'graph', label: 'Graph', icon: 'graph' },
   { id: 'tree', label: 'Process tree', icon: 'tree' },
   { id: 'inspector', label: 'Inspector', icon: 'inspect' },
+  { id: 'dotnet', label: '.NET', icon: 'dotnet' },
 ];
 
 // Every panel stays MOUNTED; only the active one is visible (inactive ones are
@@ -29,6 +31,7 @@ const PANELS: { id: ToolboxTab; el: JSX.Element }[] = [
   { id: 'graph', el: <GraphPanel /> },
   { id: 'tree', el: <ProcessTreePanel /> },
   { id: 'inspector', el: <InspectorPanel /> },
+  { id: 'dotnet', el: <DotNetPanel /> },
 ];
 
 function PanelBody({ active }: { active: ToolboxTab }) {

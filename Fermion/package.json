@@ -10,7 +10,8 @@
     "prestart": "npm run build",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run",
+    "build:dotnet": "node scripts/build-dotnet.js"
   },
   "repository": "github:watson0x90/Fermion",
   "homepage": "https://github.com/watson0x90/Fermion#readme",

@@ -72,6 +72,39 @@ const INVOKE_METHODS = new Set([
 	// to one: only pids main itself announced are accepted.
 	'setChildGating',
 	'resolveChild',
+	// .NET tab (Windows, 64-bit targets). dotnetRuntime only observes the
+	// target: it reports which .NET runtime, if any, the process is running.
+	'dotnetRuntime',
+	// dotnetLoad loads Fermion's managed helper into the target (the one .NET
+	// call that changes it); dotnetAssemblies asks the loaded helper for the
+	// target's assemblies.
+	'dotnetLoad',
+	'dotnetAssemblies',
+	// dotnetTypes lists an assembly's types; dotnetMethods lists a type's
+	// methods with their metadata token and signature (names validated in the
+	// service). Both only ask the loaded helper; neither changes the target.
+	'dotnetTypes',
+	'dotnetMethods',
+	// dotnetStatics reads a type's static fields and properties on demand;
+	// dotnetFields expands one static member's object into its instance fields.
+	// Both read in managed code; the target's behaviour is unchanged.
+	'dotnetStatics',
+	'dotnetFields',
+	// dotnetHook places an interceptor on a method's native entry (this changes
+	// the target); dotnetUnhook removes it; dotnetHits polls the recorded calls
+	// with their decoded arguments and return value (token/id validated in main).
+	'dotnetHook',
+	'dotnetUnhook',
+	'dotnetHits',
+	// dotnetSearch finds types/methods/fields/properties by name across every
+	// loaded assembly (read-only; the query and depth are validated in main).
+	'dotnetSearch',
+	// dotnetTypeInfo reads a type's kind, base class, interfaces and attributes
+	// (read-only; the names are validated in main).
+	'dotnetTypeInfo',
+	// dotnetExport writes a snapshot (the current view and call log) to a JSON
+	// file the operator chooses. It touches the operator's disk, not the target.
+	'dotnetExport',
 ]);
 
 function createDispatch(service) {

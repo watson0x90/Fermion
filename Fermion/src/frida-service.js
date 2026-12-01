@@ -23,6 +23,7 @@ const AGENT_PATHS = {
 	repl: path.join(__dirname, 'tools', 'repl-agent.js'),
 	inspector: path.join(__dirname, 'tools', 'inspector-agent.js'),
 	hooks: path.join(__dirname, 'tools', 'hooks-agent.js'),
+	dotnet: path.join(__dirname, 'tools', 'dotnet-agent.js'),
 };
 const { defaultLimits, checkLimits } = require('./limits');
 const MAX_EVAL_CHARS = 200000;
@@ -43,6 +44,52 @@ function checkModuleName(name) {
 function checkThreadId(id) {
 	if (!Number.isSafeInteger(id) || id < 0) throw new Error('invalid thread id');
 	return id;
+}
+// A .NET assembly or type name from the renderer. '|' and newlines are the
+// helper's request separators, so a name carrying either is rejected rather
+// than allowed to corrupt the request.
+function checkDotnetName(value, what) {
+	if (typeof value !== 'string') throw new Error(what + ' must be a string');
+	if (!value) throw new Error(what + ' is empty');
+	if (value.length > 2048) throw new Error(what + ' is too long');
+	if (/[|\r\n]/.test(value)) throw new Error('invalid ' + what);
+	return value;
+}
+// A method's metadata token: a positive 32-bit integer.
+function checkDotnetToken(token) {
+	if (!Number.isSafeInteger(token) || token <= 0 || token > 0xffffffff) throw new Error('invalid metadata token');
+	return token;
+}
+// A hook id handed back by dotnetHook (e.g. "dn-3").
+function checkDotnetHookId(id) {
+	if (typeof id !== 'string' || !/^dn-\d+$/.test(id)) throw new Error('invalid hook id');
+	return id;
+}
+// The largest JSON export accepted (characters), so a runaway snapshot can't
+// try to write an enormous file.
+const MAX_EXPORT_CHARS = 25_000_000;
+// Save a JSON string to a file the operator picks. IO is injected (the save
+// dialog and the file write) so the write/cancel handling is testable without
+// a real dialog. Returns { saved:false } when the dialog is cancelled.
+async function saveJson(json, defaultName, io) {
+	const r = await io.showSaveDialog({
+		title: 'Export .NET findings',
+		defaultPath: defaultName,
+		filters: [{ name: 'JSON', extensions: ['json'] }],
+	});
+	if (!r || r.canceled || !r.filePath) return { saved: false };
+	await io.writeFile(r.filePath, json, 'utf8');
+	return { saved: true, path: r.filePath };
+}
+// A .NET search depth: a subset of t(ypes) m(ethods) f(ields) p(roperties).
+// Empty/undefined means "all". Unknown characters are dropped and duplicates
+// collapsed, so the result is always a subsequence of "tmfp".
+function checkDotnetDepth(depth) {
+	if (depth === undefined || depth === null || depth === '') return '';
+	if (typeof depth !== 'string' || depth.length > 16) throw new Error('invalid .NET search depth');
+	let out = '';
+	for (const c of 'tmfp') if (depth.indexOf(c) !== -1) out += c;
+	return out;
 }
 // ---- spawn arguments ----
 const MAX_PATH_CHARS = 4096;
@@ -794,6 +841,70 @@ class FridaService extends EventEmitter {
 	async inspectHeapFind(address) { return this._inspect('heapFind', checkAddress(address)); }
 	async inspectHeapStop() { return this._inspect('heapStop'); }
 
+	// ---- .NET ----
+	// Each call goes to the .NET agent (src/tools/dotnet-agent.js); arguments
+	// are validated here first. Scope: Windows, 64-bit targets. `dotnetRuntime`
+	// only observes the target -- it reports which .NET runtime, if any, the
+	// process is running, and loads nothing into it.
+	async _dotnet(method, ...args) {
+		const script = await this._getAgent('dotnet');
+		return toPlain(await script.exports[method](...args));
+	}
+	async dotnetRuntime() { return this._dotnet('runtime'); }
+
+	// The managed helper and its runtimeconfig ship beside the app
+	// (resources/dotnet/, built by `npm run build:dotnet`). The main process
+	// fixes these paths; the renderer never supplies a path to load.
+	_dotnetHelperPaths() {
+		const dir = path.join(__dirname, '..', 'resources', 'dotnet');
+		return {
+			dll: path.join(dir, 'FermionDotNetHelper.dll'),
+			runtimeConfig: path.join(dir, 'FermionDotNetHelper.runtimeconfig.json'),
+		};
+	}
+	// Load Fermion's managed helper into the target through the runtime already
+	// running there. This is the only .NET call that changes the target.
+	async dotnetLoad() {
+		const { dll, runtimeConfig } = this._dotnetHelperPaths();
+		if (!fs.existsSync(dll)) throw new Error('The .NET helper is missing. Build it with `npm run build:dotnet`.');
+		return this._dotnet('load', dll, runtimeConfig);
+	}
+	async dotnetAssemblies() { return this._dotnet('assemblies'); }
+	async dotnetTypes(assembly) { return this._dotnet('types', checkDotnetName(assembly, 'assembly')); }
+	async dotnetMethods(assembly, type) { return this._dotnet('methods', checkDotnetName(assembly, 'assembly'), checkDotnetName(type, 'type')); }
+	async dotnetStatics(assembly, type) { return this._dotnet('statics', checkDotnetName(assembly, 'assembly'), checkDotnetName(type, 'type')); }
+	async dotnetFields(assembly, type, member) { return this._dotnet('fields', checkDotnetName(assembly, 'assembly'), checkDotnetName(type, 'type'), checkDotnetName(member, 'member')); }
+	// Hook a method by its metadata token. Placing the hook changes the target
+	// (an interceptor on the method's native entry). dotnetHits polls the calls.
+	async dotnetHook(assembly, type, token) {
+		return this._dotnet('hook', checkDotnetName(assembly, 'assembly'), checkDotnetName(type, 'type'), checkDotnetToken(token));
+	}
+	async dotnetUnhook(id) { return this._dotnet('unhook', checkDotnetHookId(id)); }
+	async dotnetHits() { return this._dotnet('hits'); }
+	// dotnetSearch finds types/methods/fields/properties by name across every
+	// loaded assembly (read-only; depth chooses what is searched).
+	async dotnetSearch(query, depth) {
+		return this._dotnet('search', checkDotnetName(query, '.NET search query'), checkDotnetDepth(depth));
+	}
+	// dotnetTypeInfo reads a type's kind, base class, interfaces and attributes
+	// (read-only).
+	async dotnetTypeInfo(assembly, type) {
+		return this._dotnet('typeinfo', checkDotnetName(assembly, 'assembly'), checkDotnetName(type, 'type'));
+	}
+	// dotnetExport writes a snapshot the renderer built (the current view and
+	// the call log) to a JSON file the operator chooses. It touches the
+	// operator's own disk, never the target.
+	async dotnetExport(payload) {
+		if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('nothing to export');
+		const json = JSON.stringify(payload, null, 2);
+		if (!json || json.length > MAX_EXPORT_CHARS) throw new Error('the export is too large');
+		const { dialog } = require('electron');
+		return saveJson(json, 'fermion-dotnet-' + Date.now() + '.json', {
+			showSaveDialog: (opts) => dialog.showSaveDialog(opts),
+			writeFile: fs.promises.writeFile,
+		});
+	}
+
 	// ---- catching child processes ----
 	// With catching on, a process started by the attached process is held
 	// suspended and announced ('child' event) instead of running. It is then
@@ -1031,4 +1142,4 @@ class FridaService extends EventEmitter {
 	}
 }
 
-module.exports = { FridaService, routeMessage, parseDeviceSpec, toPlain, splitArgs };
+module.exports = { FridaService, routeMessage, parseDeviceSpec, toPlain, splitArgs, checkDotnetDepth, saveJson };
