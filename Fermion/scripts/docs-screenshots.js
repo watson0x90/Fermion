@@ -1,9 +1,18 @@
 // Regenerates the README screenshots (../Images/fermion-*.png) by driving the
-// real app against a throwaway target process.
-//   node Fermion/scripts/docs-screenshots.js
-// Needs a machine where Frida can attach (not the Linux CI runner). The target
-// is a child `node` we start ourselves, so nothing about the machine's other
+// real app against throwaway target processes.
+//   node Fermion/scripts/docs-screenshots.js          # every shot
+//   node Fermion/scripts/docs-screenshots.js native    # only the non-.NET shots
+//   node Fermion/scripts/docs-screenshots.js dotnet     # only the .NET shot
+// Needs a machine where Frida can attach (not the Linux CI runner). The targets
+// are child processes we start ourselves, so nothing about the machine's other
 // processes ends up in the pictures.
+//
+// The .NET shot spawns a managed target. By default that is powershell.exe, a
+// .NET Framework process present on every Windows box, so the script is
+// reproducible from a clean checkout. To shoot against another managed program,
+// override the target and the name the tab searches for:
+//   FERMION_DOTNET_TARGET="C:/path/to/App.exe" FERMION_DOTNET_SEED="Database" \
+//     node Fermion/scripts/docs-screenshots.js dotnet
 const { _electron: electron } = require('playwright-core');
 const electronPath = require('electron');
 const { spawn } = require('child_process');
@@ -13,8 +22,13 @@ const fs = require('fs');
 
 const APP_DIR = path.join(__dirname, '..');
 const OUT = path.join(APP_DIR, '..', 'Images');
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fermion-shots-'));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const mkUserDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fermion-shots-'));
+
+// The .NET target and the name its tab searches for. Defaults are chosen so a
+// clean checkout can regenerate the shot; override via the environment.
+const DOTNET_TARGET = process.env.FERMION_DOTNET_TARGET || 'powershell.exe';
+const DOTNET_SEED = process.env.FERMION_DOTNET_SEED || 'ToString';
 
 const SCRIPT = [
   '// Log every file the process opens.',
@@ -33,8 +47,10 @@ const SCRIPT = [
   '',
 ].join('\n');
 
-(async () => {
-  if (process.platform !== 'win32') { console.log('docs-screenshots: the example script targets Windows (kernel32!CreateFileW).'); process.exit(1); }
+// The original seven shots: Editor/Output, REPL, Inspector, Memory, Graph, the
+// detached Output window, and a theme. Driven against a throwaway `node` target.
+async function captureNative() {
+  const userDataDir = mkUserDir();
   const target = spawn(process.execPath, ['-e',
     'const fs = require("fs"); let n = 0; setInterval(() => { try { fs.closeSync(fs.openSync(n++ % 3 ? process.execPath : "C:/Windows/no-such-file.ini", "r")); } catch (e) {} }, 700)'], { stdio: 'ignore' });
   let app;
@@ -115,16 +131,77 @@ const SCRIPT = [
     await win.click('[data-testid="theme-Monokai"]');
     await wait(600);
     await shot('fermion-themes.png');
-
-    await app.close();
+  } finally {
+    try { if (app) await app.close(); } catch (_) { /* closing */ }
     target.kill();
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (_) { /* temp dir */ }
+  }
+}
+
+// The .NET tab: attach to a managed target, load the helper, search across its
+// assemblies, click through to a type's methods (modifier badges and all) and
+// hook one. Spawns DOTNET_TARGET, which must be a 64-bit managed Windows process.
+async function captureDotnet() {
+  const userDataDir = mkUserDir();
+  const isPwsh = /powershell(\.exe)?$/i.test(DOTNET_TARGET);
+  // powershell needs to be told to stay alive; a GUI app stays up on its own.
+  const args = isPwsh ? ['-NoProfile', '-NoExit', '-Command', 'while ($true) { Start-Sleep -Seconds 1 }'] : [];
+  const target = spawn(DOTNET_TARGET, args, { stdio: 'ignore' });
+  let app;
+  try {
+    app = await electron.launch({ executablePath: electronPath, args: ['.', '--no-sandbox', '--user-data-dir=' + userDataDir], cwd: APP_DIR });
+    const win = await app.firstWindow();
+    await win.waitForSelector('.xterm', { timeout: 60000 });
+    await win.waitForFunction(() => !!window.MonacoCodeEditor, undefined, { timeout: 60000 });
+    const shot = async (name) => { await wait(600); await win.screenshot({ path: path.join(OUT, name) }); console.log('wrote Images/' + name); };
+
+    // Give the managed target a moment to finish starting its runtime, then
+    // attach and open the .NET tab.
+    await wait(4000);
+    await win.evaluate((p) => window.__fermion.triggerAttach(p), target.pid);
+    await win.click('role=tab[name=".NET"]');
+
+    // The tab detects a .NET runtime (the note only renders for a .NET target),
+    // then we load the helper and wait for it to report in.
+    await win.waitForSelector('[data-testid="dotnet-note"]', { timeout: 30000 });
+    await win.waitForSelector('[data-testid="dotnet-load"]:not([disabled])', { timeout: 30000 });
+    await win.click('[data-testid="dotnet-load"]');
+    await win.waitForFunction(() => /Helper loaded/.test((document.querySelector('[data-testid="dotnet-status"]') || {}).textContent || ''), undefined, { timeout: 90000 });
+
+    // Search across every loaded assembly, then click a result into the browser.
+    await win.fill('[data-testid="dotnet-search"]', DOTNET_SEED);
+    await win.click('[data-testid="dotnet-search-go"]');
+    await win.waitForSelector('[data-testid="dotnet-result-0"]', { timeout: 30000 });
+    await win.click('[data-testid="dotnet-result-0"]');
+    await win.waitForSelector('[data-testid="dotnet-list"] .dotnet-method', { timeout: 30000 });
+
+    // Hook one method so the Hooked panel isn't empty (best-effort).
+    try {
+      await win.click('[data-testid^="dotnet-hook-"]:not([disabled])', { timeout: 8000 });
+      await wait(1000);
+    } catch (e) { console.log('dotnet: no hookable method to demo (' + (e && e.message ? e.message : e) + ')'); }
+
+    await shot('fermion-dotnet.png');
+  } finally {
+    try { if (app) await app.close(); } catch (_) { /* closing */ }
+    target.kill();
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (_) { /* temp dir */ }
+  }
+}
+
+async function main() {
+  if (process.platform !== 'win32') { console.log('docs-screenshots: the targets are Windows processes; run on Windows.'); process.exit(1); }
+  const only = new Set(process.argv.slice(2));
+  const runNative = only.size === 0 || only.has('native');
+  const runDotnet = only.size === 0 || only.has('dotnet');
+  try {
+    if (runNative) await captureNative();
+    if (runDotnet) await captureDotnet();
     process.exit(0);
   } catch (e) {
     console.log('docs-screenshots failed: ' + (e && e.message ? e.message : e));
-    try { if (app) await app.close(); } catch (_) { /* closing */ }
-    target.kill();
     process.exit(1);
-  } finally {
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (_) { /* temp dir */ }
   }
-})();
+}
+
+main();

@@ -459,6 +459,8 @@ An address outside every readable range is refused rather than read. That includ
 
 The **.NET** tab inspects a managed (.NET) program: it lists the types and methods a target holds, hooks a method to watch its calls with the arguments and return value decoded by type, and reads a class's static values. It works with both **.NET Framework** and modern **.NET** (Core / 5+), on **Windows, 64-bit targets**.
 
+![The .NET tab: a cross-assembly name search, a type's methods with their badges and signatures, and a hooked method](Images/fermion-dotnet.png)
+
 - **Runtime.** On attach, the tab reports which .NET runtime the process is running (or that it is not a .NET program). This only looks at the loaded modules; nothing is loaded into the target.
 - **Load .NET helper.** Browsing needs Fermion's small managed helper in the target. **Load .NET helper** asks the runtime already running there to load it (through `mscoree` on .NET Framework, `hostfxr` on modern .NET). This is the one action in the tab that changes the target, so it is deliberate — nothing is loaded until you press it. The helper stays until the program exits.
 - **Browse.** After loading, drill **assemblies → types → methods**. Each level has a filter; a method shows a static/instance badge, modifier badges (virtual / abstract / generic / async) and its full signature, and **Hook** is disabled for a method that can't be hooked. A type row expands to show its kind, base class and interfaces. Nothing is compiled while you browse.
