@@ -393,8 +393,9 @@ namespace FermionDotNet
         // kind is type/method/field/property; member is empty for a type row.
         // depth is a subset of t(ypes) m(ethods) f(ields) p(roperties); empty
         // means all. The match is a case-insensitive substring of the name.
-        // Capped at MaxSearchHits; on reaching the cap a final "|||truncated|0"
-        // line is appended so the agent can tell the operator the list was cut.
+        // Capped at MaxSearchHits results; only when a further match exists past
+        // the cap is a final "|||truncated|0" line appended, so a result set of
+        // exactly the cap is not mislabelled as cut.
         private static string Search(string query, string depth)
         {
             if (string.IsNullOrEmpty(query)) return "error|empty query";
@@ -420,8 +421,9 @@ namespace FermionDotNet
                     if (tf == null) continue;
                     if (wantT && tf.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
                     {
+                        if (hits >= MaxSearchHits) { truncated = true; break; }
                         sb.Append(asmName).Append('|').Append(tf).Append("||type|").Append(t.MetadataToken).Append('\n');
-                        if (++hits >= MaxSearchHits) { truncated = true; break; }
+                        hits++;
                     }
                     if (wantM && (truncated = Emit(sb, asmName, tf, "method", SafeMethods(t), query, ref hits))) break;
                     if (wantF && (truncated = Emit(sb, asmName, tf, "field", SafeFields(t), query, ref hits))) break;
@@ -444,8 +446,9 @@ namespace FermionDotNet
                     var prop = m as PropertyInfo;
                     if (prop != null && prop.GetIndexParameters().Length != 0) continue;
                     if (m.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    if (hits >= MaxSearchHits) return true;
                     sb.Append(asmName).Append('|').Append(tf).Append('|').Append(m.Name).Append('|').Append(kind).Append('|').Append(m.MetadataToken).Append('\n');
-                    if (++hits >= MaxSearchHits) return true;
+                    hits++;
                 }
                 catch { }
             }
