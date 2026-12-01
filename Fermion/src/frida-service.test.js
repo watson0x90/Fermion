@@ -150,6 +150,21 @@ test('dotnet: a search query carrying the request separators is rejected', async
   await assert.rejects(() => svc.dotnetSearch('', ''), /empty/i);
 });
 
+test('dotnet: a search with no depth selected returns nothing without touching the target', async () => {
+  const { FridaService } = require('./frida-service.js');
+  const svc = new FridaService();
+  let calls = 0;
+  svc._dotnet = async () => { calls++; return { items: [{ assembly: 'A', type: 'T', member: '', kind: 'type', token: 1 }], total: 1, truncated: false }; };
+  // Empty depth means "nothing selected" everywhere: the UI already short-circuits,
+  // and the service must too rather than let the target decide (it treats empty as all).
+  const empty = await svc.dotnetSearch('Thing', '');
+  assert.deepEqual(empty, { items: [], total: 0, truncated: false });
+  assert.equal(calls, 0, 'empty depth must not reach the target');
+  const real = await svc.dotnetSearch('Thing', 'tf');
+  assert.equal(calls, 1, 'a real depth calls through');
+  assert.equal(real.total, 1);
+});
+
 test('evaluate: loads the REPL agent once per session and returns its result', async () => {
   const { svc, session } = attachedService();
   await svc.attach(4821);

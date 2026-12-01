@@ -99,7 +99,10 @@ export function DotNetPanel() {
   }, []);
 
   const run = useCallback(async (fn: () => Promise<void>) => {
-    setBusy(true); setError('');
+    // Any user action dismisses the one-shot export notice so it doesn't linger
+    // in the status line while browsing. (The background poll doesn't go through
+    // run, so it won't wipe a freshly-shown message.)
+    setBusy(true); setError(''); setExportMsg('');
     try { await fn(); } catch (e) { setError(cleanIpcError(e)); } finally { setBusy(false); }
   }, []);
 
@@ -154,7 +157,7 @@ export function DotNetPanel() {
     setTruncated(!!r?.truncated);
   }), [run, searchQuery, depth]);
 
-  const clearSearch = useCallback(() => { setResults(null); setTruncated(false); setSearchQuery(''); }, []);
+  const clearSearch = useCallback(() => { setResults(null); setTruncated(false); setSearchQuery(''); setExportMsg(''); }, []);
 
   // Jump from a result to that type's methods in the browse view.
   const openResult = useCallback((hit: SearchHit) => run(async () => {
@@ -183,7 +186,7 @@ export function DotNetPanel() {
   }, [run, selAsm, selType, expandMember]);
 
   const back = useCallback(() => {
-    setFilter(''); setTiOpen(''); setTiData(null);
+    setFilter(''); setTiOpen(''); setTiData(null); setExportMsg('');
     if (level === 'methods') { setLevel('types'); setSelType(''); }
     else if (level === 'types') { setLevel('assemblies'); setSelAsm(''); }
   }, [level]);

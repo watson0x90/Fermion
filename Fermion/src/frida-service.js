@@ -884,7 +884,13 @@ class FridaService extends EventEmitter {
 	// dotnetSearch finds types/methods/fields/properties by name across every
 	// loaded assembly (read-only; depth chooses what is searched).
 	async dotnetSearch(query, depth) {
-		return this._dotnet('search', checkDotnetName(query, '.NET search query'), checkDotnetDepth(depth));
+		const name = checkDotnetName(query, '.NET search query');
+		const d = checkDotnetDepth(depth);
+		// No category selected means nothing to find — the same as the UI's
+		// behaviour. Short-circuit here rather than let the target decide, since
+		// the helper reads an empty depth as "search everything".
+		if (d === '') return { items: [], total: 0, truncated: false };
+		return this._dotnet('search', name, d);
 	}
 	// dotnetTypeInfo reads a type's kind, base class, interfaces and attributes
 	// (read-only).
