@@ -36,6 +36,13 @@ jobs:
             arch: arm64
             icon: ./src/images/fermion-ico.icns
     runs-on: ${{ matrix.os }}
+    # GitHub's hosted macOS arm64 pool can be unavailable for long stretches
+    # ("job was not acquired by Runner of type hosted"). Treat macOS as
+    # best-effort so a runner outage there does not block a release: the
+    # build job still succeeds on Windows + Linux and the release publishes
+    # with whatever artifacts were produced. macOS is included when its
+    # runner is available.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@v5
 
