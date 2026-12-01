@@ -1,0 +1,106 @@
+name: Release (macOS)
+
+# Best-effort macOS (arm64) build, split out from the main Release workflow.
+#
+# GitHub's hosted macOS arm64 pool is frequently unavailable ("job was not
+# acquired by Runner of type hosted"), which marks the job cancelled and
+# would redden an otherwise-healthy release. Keeping macOS in its own
+# workflow means a runner outage shows up here, honestly, without blocking
+# or failing the Windows + Linux release in release.yml. When a runner is
+# available this builds the macOS artifact and uploads it to the release
+# for the same tag.
+#
+# Triggered by the same version tags as release.yml, and manually via
+# workflow_dispatch (give the tag to build and attach, e.g. v2.1.7) so a
+# macOS build can be retried later when capacity frees up.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to build macOS for and attach to (e.g. v2.1.7)'
+        required: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: Fermion
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: Build & smoke (macos-latest)
+    runs-on: macos-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Build and bundle the portable netstandard2.0 .NET helper so the packaged
+      # app ships resources/dotnet/FermionDotNetHelper.dll. Not committed.
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build .NET helper
+        run: npm run build:dotnet
+
+      - name: Build renderer bundle
+        run: npm run build
+
+      - name: Package
+        run: >
+          npx @electron/packager . --platform=darwin --arch=arm64
+          --out build --overwrite --icon ./src/images/fermion-ico.icns
+
+      # An entirely unsigned app is killed on launch on Apple Silicon; ad-hoc
+      # sign (no certificate/account) so the artifact can actually start.
+      - name: Ad-hoc sign
+        run: |
+          APP=$(find build -maxdepth 2 -name '*.app' -type d | head -n1)
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+
+      # Smoke-launch the PACKAGED artifact and assert it renders (not just that
+      # the process starts). A failure here fails the job.
+      - name: Smoke-launch
+        run: |
+          APP=$(find build -maxdepth 2 -name '*.app' -type d | head -n1)
+          EXE="$APP/Contents/MacOS/$(ls "$APP/Contents/MacOS" | head -n1)"
+          FERMION_EXE="$EXE" node scripts/ui-smoke.js
+
+      - name: Archive artifact
+        run: |
+          cd build
+          APPDIR=$(ls -d */ | head -n1)
+          ZIP="fermion-macos-latest-${TAG}.zip"
+          # -y stores symlinks as symlinks. A macOS .app is full of them
+          # (framework Versions/Current etc.); following them copied the
+          # Electron framework several times over and broke the bundle layout.
+          ( cd "$APPDIR" && zip -qry "../$ZIP" . )
+          ls -al fermion-*.zip
+
+      # Attach the macOS zip to the release for this tag. The Windows + Linux
+      # release.yml normally publishes the release first; action-gh-release is
+      # idempotent per tag (creates it if missing, otherwise adds this asset)
+      # and does not regenerate the notes.
+      - name: Upload macOS artifact to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          files: Fermion/build/fermion-*.zip
+          fail_on_unmatched_files: true

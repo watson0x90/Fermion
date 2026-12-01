@@ -31,18 +31,7 @@ jobs:
             platform: linux
             arch: x64
             icon: ./src/images/fermion-ico.png
-          - os: macos-latest
-            platform: darwin
-            arch: arm64
-            icon: ./src/images/fermion-ico.icns
     runs-on: ${{ matrix.os }}
-    # GitHub's hosted macOS arm64 pool can be unavailable for long stretches
-    # ("job was not acquired by Runner of type hosted"). Treat macOS as
-    # best-effort so a runner outage there does not block a release: the
-    # build job still succeeds on Windows + Linux and the release publishes
-    # with whatever artifacts were produced. macOS is included when its
-    # runner is available.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -84,15 +73,6 @@ jobs:
           --arch=${{ matrix.arch }} --out build --overwrite
           --icon ${{ matrix.icon }}
 
-      # An entirely unsigned app is killed on launch on Apple Silicon; ad-hoc
-      # sign (no certificate/account) so the artifact can actually start.
-      - name: Ad-hoc sign (macOS)
-        if: matrix.platform == 'darwin'
-        run: |
-          APP=$(find build -maxdepth 2 -name '*.app' -type d | head -n1)
-          codesign --force --deep --sign - "$APP"
-          codesign --verify --deep --strict "$APP"
-
       # Smoke-launch the PACKAGED artifact and assert it renders (not just that
       # the process starts). A failure here fails the job and blocks the release.
       - name: Smoke-launch (Windows)
@@ -107,13 +87,6 @@ jobs:
           EXE=$(find build -maxdepth 2 -type f -name fermion | head -n1)
           chmod +x "$EXE"
           FERMION_EXE="$EXE" xvfb-run -a node scripts/ui-smoke.js
-
-      - name: Smoke-launch (macOS)
-        if: matrix.platform == 'darwin'
-        run: |
-          APP=$(find build -maxdepth 2 -name '*.app' -type d | head -n1)
-          EXE="$APP/Contents/MacOS/$(ls "$APP/Contents/MacOS" | head -n1)"
-          FERMION_EXE="$EXE" node scripts/ui-smoke.js
 
       - name: Archive artifact
         run: |
@@ -139,14 +112,13 @@ jobs:
 
   release:
     name: Publish release
+    # Both reliable platforms must build and smoke-test before publishing;
+    # a genuine Windows or Linux failure blocks the release. macOS is built
+    # separately (release-macos.yml) as a best-effort job and uploads its
+    # artifact to this release when GitHub's macOS runner is available, so a
+    # macOS runner outage never blocks or reddens this release.
     needs: build
-    # Publish on any tag build, even if a platform leg did not succeed.
-    # GitHub marks an unacquired hosted runner "cancelled" (not "failure"),
-    # which continue-on-error does not cover and which would otherwise skip
-    # this job. always() lets the release proceed; download-artifact below
-    # pulls whatever legs produced, and fail_on_unmatched_files fails the
-    # step if nothing built at all, so an empty release is never published.
-    if: ${{ always() && startsWith(github.ref, 'refs/tags/') }}
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
