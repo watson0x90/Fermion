@@ -257,3 +257,9 @@
 * .NET tab: Export writes a JSON snapshot of the current view and the hook call log to a file you choose (your disk only; the target is untouched)
 * .NET tab: known limits -- inlined or very small methods can't be hooked, floating-point values aren't shown, object fields aren't expanded at a hook, and single-file, native-AOT, 32-bit and non-Windows targets aren't supported
 * Build: the .NET helper is a portable netstandard2.0 library built by npm run build:dotnet and shipped beside the app; CI builds it and the release package includes it
+
+-= Fermion v2.1.7 =-
+
+* .NET tab: a search with no category selected now returns nothing, matching the toggles, instead of quietly searching every category
+* .NET tab: the "Exported to ..." status message clears on the next action instead of lingering while you keep browsing
+* .NET tab: a search returning exactly the result cap is no longer labelled "truncated"
