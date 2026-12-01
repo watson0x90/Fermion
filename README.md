@@ -6,6 +6,8 @@ Fermion is a desktop IDE for [Frida](https://frida.re). It wraps [frida-node](ht
 
 ![Fermion: a script hooking CreateFileW, with its output on the right](Images/fermion-overview.png)
 
+> 📖 **Full documentation is in the [Fermion wiki](https://github.com/watson0x90/Fermion/wiki)** — installation, a first session, and a page for each tool.
+
 > **Maintained fork.** This is [@watson0x90](https://github.com/watson0x90)'s maintained continuation of the original [FuzzySecurity/Fermion](https://github.com/FuzzySecurity/Fermion) by [Ruben Boonen (@FuzzySec)](https://twitter.com/FuzzySec), with full credit to the original author. Version 2 rebuilds the app on a secured main/renderer split with a React interface (Electron 45, Frida 17, Monaco 0.57).
 
 `What's in a name`: A fermion can be an elementary particle, such as the electron, or it can be a composite particle, such as the proton. Fermions include all quarks and leptons, as well as all composite particles made of an odd number of these, such as all baryons and many atoms and nuclei.
