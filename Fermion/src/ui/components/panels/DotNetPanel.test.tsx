@@ -274,6 +274,16 @@ test('exporting sends a snapshot of the current view and call log and shows the 
   await waitFor(() => expect(screen.getByTestId('dotnet-status')).toHaveTextContent(/findings\.json/i));
 });
 
+test('the export message clears on the next action instead of lingering', async () => {
+  await drillToMethods();
+  fireEvent.click(screen.getByTestId('dotnet-export'));
+  await waitFor(() => expect(screen.getByTestId('dotnet-status')).toHaveTextContent(/findings\.json/i));
+  // Any subsequent action dismisses the one-shot export notice.
+  fireEvent.change(screen.getByTestId('dotnet-search'), { target: { value: 'Hello' } });
+  fireEvent.click(screen.getByTestId('dotnet-search-go'));
+  await waitFor(() => expect(screen.getByTestId('dotnet-status')).not.toHaveTextContent(/findings\.json/i));
+});
+
 test('a load failure is shown and no list appears', async () => {
   setup({ load: async () => { throw new Error('Could not load the .NET helper: hostfxr 0x80008083'); } });
   fireEvent.click(await screen.findByTestId('dotnet-load'));
