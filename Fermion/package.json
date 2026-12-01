@@ -1,6 +1,6 @@
 {
   "name": "fermion",
-  "version": "2.1.5",
+  "version": "2.1.6",
   "description": "Fermion is a stand-alone Frida electron tool.",
   "main": "core.js",
   "scripts": {

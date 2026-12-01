@@ -246,7 +246,7 @@
 * Inspector, Heap: Own allocators tracks a pool or arena allocator of the program's own, named as module!function or module+0xoffset with the argument that is the size and the one that is the block
 * Inspector, Heap: Call stacks can be Full (as before), Fast (no measurable slowdown; the first frames are right, later ones can be wrong, and the view says so) or None
 
--= Unreleased =-
+-= Fermion v2.1.6 =-
 
 * .NET tab: inspect a managed program on Windows (64-bit), on both .NET Framework and modern .NET (Core / 5+). The runtime is detected on attach (nothing is loaded); Load .NET helper then loads Fermion's small managed helper into the target through the runtime already running there, so you can browse
 * .NET tab: drill assemblies into types into methods, each level filtered; a method shows a static/instance badge and its full signature
