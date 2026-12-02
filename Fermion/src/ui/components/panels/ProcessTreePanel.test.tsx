@@ -32,7 +32,8 @@ function setup({ active = true } = {}) {
     loadScript: async (s: string) => { calls.push(['loadScript', s]); },
   };
   const store = configureStore({ reducer: { session, output, ui } });
-  if (active) store.dispatch(uiActions.setActiveTab('tree'));
+  // 'session' is the default tab now; the hidden case parks on another tab.
+  if (!active) store.dispatch(uiActions.setActiveTab('editor'));
   render(<Provider store={store}><ProcessTreePanel /></Provider>);
   return store;
 }
@@ -56,7 +57,7 @@ test('does not enumerate processes while its tab is hidden; loads when the tab i
   const store = setup({ active: false });
   await new Promise((r) => setTimeout(r, 20));
   expect(calls).toEqual([]);
-  act(() => { store.dispatch(uiActions.setActiveTab('tree')); });
+  act(() => { store.dispatch(uiActions.setActiveTab('session')); });
   await waitFor(() => expect(rowPids().length).toBe(5));
 });
 

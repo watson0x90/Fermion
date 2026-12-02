@@ -30,7 +30,7 @@ test('expand toggle flips railOpen; Settings toggles settingsOpen', () => {
 
 test('every rail button carries its label (shown when expanded)', () => {
   renderRail();
-  for (const label of ['Session', 'Graph', 'Process tree', 'Inspector', 'Docs', 'About', 'Settings']) {
+  for (const label of ['Editor', 'Graph', 'Session', 'Inspector', 'Docs', 'About', 'Settings']) {
     expect(screen.getByText(label)).toBeInTheDocument();
   }
 });

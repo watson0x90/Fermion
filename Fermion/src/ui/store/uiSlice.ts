@@ -1,7 +1,7 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { loadSavedTheme } from '../theme/themeEngine';
 
-export type ToolboxTab = 'editor' | 'repl' | 'hooks' | 'graph' | 'tree' | 'inspector' | 'dotnet';
+export type ToolboxTab = 'editor' | 'repl' | 'hooks' | 'graph' | 'session' | 'inspector' | 'dotnet';
 
 // "Show this address": which Inspector view, and a counter so asking for the
 // same address twice is still a new request.
@@ -21,7 +21,7 @@ export interface UiState {
 }
 
 const initialState: UiState = {
-  activeTab: 'editor',
+  activeTab: 'session',
   theme: loadSavedTheme(),
   railOpen: false,
   settingsOpen: false,
