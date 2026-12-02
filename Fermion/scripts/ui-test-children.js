@@ -58,7 +58,9 @@ const kill = (pid) => { try { process.kill(Number(pid)); } catch (_) { /* gone *
     await win.evaluate(() => window.MonacoCodeEditor.setValue('console.log("SCRIPT_IN " + Process.id);'));
 
     step = 'attach to the parent';
-    await win.evaluate((p) => window.__fermion.triggerAttach(p), parent.pid);
+    // Attaching can be forbidden (CI ptrace limits); attachAndLoad logs the
+    // failure to Output and rethrows, so swallow it and let the check below skip.
+    try { await win.evaluate((p) => window.__fermion.triggerAttach(p), parent.pid); } catch (_) { /* handled below */ }
     await win.waitForFunction(() => window.__fermion.service.isAttached || /Attach to PID \d+ failed/.test(window.__fermion.terminal.getText()), undefined, T);
     if (!(await win.evaluate(() => window.__fermion.service.isAttached))) {
       console.log('CHILDREN_SKIP could not attach: ' + ((/Attach to PID \d+ failed: (.*)/.exec(await output()) || [])[1] || 'unknown'));

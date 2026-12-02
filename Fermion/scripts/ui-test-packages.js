@@ -83,7 +83,9 @@ const LONG = { timeout: 180000 };
     await win.click('[data-testid="pkg-close"]');
 
     step = 'attach: the script is compiled and runs with the package';
-    await win.evaluate((p) => window.__fermion.triggerAttach(p), target.pid);
+    // Attaching can be forbidden (CI ptrace limits); the failure is logged to
+    // Output and rethrown, so swallow it and let the check below skip.
+    try { await win.evaluate((p) => window.__fermion.triggerAttach(p), target.pid); } catch (_) { /* handled below */ }
     await win.waitForFunction(() => /PKG_OK true/.test(window.__fermion.terminal.getText()) || /Attach to PID \d+ failed/.test(window.__fermion.terminal.getText()), undefined, { timeout: 60000 });
     if (/Attach to PID \d+ failed/.test(await output())) {
       const why = (/Attach to PID \d+ failed: (.*)/.exec(await output()) || [])[1] || '';
