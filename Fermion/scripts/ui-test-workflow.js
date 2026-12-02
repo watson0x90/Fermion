@@ -70,6 +70,8 @@ const kill = (pid) => { try { process.kill(Number(pid)); } catch (_) { /* gone *
     // ---- a package, and a script that imports it ----
     step = 'install a package';
     let withPackage = true;
+    // The default tab is now Session; the Packages dialog is an Editor action.
+    await win.click('role=tab[name="Editor"]');
     await win.click('[data-testid="editor-packages"]');
     await win.fill('[data-testid="pkg-query"]', 'frida-fs');
     await win.press('[data-testid="pkg-query"]', 'Enter');
@@ -88,6 +90,8 @@ const kill = (pid) => { try { process.kill(Number(pid)); } catch (_) { /* gone *
 
     // ---- spawn suspended, with options, catching children ----
     step = 'spawn suspended';
+    // The spawn form and session controls live in the Session tab.
+    await win.click('role=tab[name="Session"]');
     await win.click('[data-testid="child-gating"]');
     await win.fill('[aria-label="spawn path"]', process.execPath);
     await win.fill('[aria-label="spawn args"]', '"' + parentJs + '" --mode "two words"');
@@ -122,6 +126,8 @@ const kill = (pid) => { try { process.kill(Number(pid)); } catch (_) { /* gone *
     if (fs.existsSync(parentMarker)) throw new Error('the program ran while it should be suspended');
 
     step = 'resume';
+    // Back to the Session tab (we were on Hooks) for the session controls.
+    await win.click('role=tab[name="Session"]');
     await win.click('[data-testid="resume"]');
     if (!(await waitFile(parentMarker))) throw new Error('the program did not run after Resume');
     const ran = JSON.parse(fs.readFileSync(parentMarker, 'utf8'));
@@ -163,6 +169,8 @@ const kill = (pid) => { try { process.kill(Number(pid)); } catch (_) { /* gone *
     // ---- the program starts a child: catch it and move to it ----
     step = 'catch the child';
     fs.writeFileSync(goFile, '');
+    // The caught-child and switch controls are in the Session tab.
+    await win.click('role=tab[name="Session"]');
     await win.waitForSelector('[data-testid="child-caught"]', T);
     // Windows reports the new process with its command line. Linux and macOS
     // report a fork first (a copy of the parent, no program yet), which then
@@ -213,6 +221,8 @@ const kill = (pid) => { try { process.kill(Number(pid)); } catch (_) { /* gone *
     // ---- the child exits ----
     step = 'the child exits';
     kill(childPid);
+    // The ended-session notice is in the Session tab (we were on the REPL).
+    await win.click('role=tab[name="Session"]');
     await win.waitForSelector('[data-testid="session-ended"]', T);
     const ended = await win.textContent('[data-testid="session-ended"]');
     if (!/The process exited\./.test(ended)) throw new Error('ended note: ' + ended);

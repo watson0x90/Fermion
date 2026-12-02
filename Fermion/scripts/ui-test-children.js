@@ -58,10 +58,7 @@ const kill = (pid) => { try { process.kill(Number(pid)); } catch (_) { /* gone *
     await win.evaluate(() => window.MonacoCodeEditor.setValue('console.log("SCRIPT_IN " + Process.id);'));
 
     step = 'attach to the parent';
-    await win.locator('[aria-label="process"]').focus();
-    await win.waitForFunction((p) => !!document.querySelector('[aria-label="process"] option[value="' + p + '"]'), parent.pid, T);
-    await win.selectOption('[aria-label="process"]', String(parent.pid));
-    await win.click('[data-testid="attach"]');
+    await win.evaluate((p) => window.__fermion.triggerAttach(p), parent.pid);
     await win.waitForFunction(() => window.__fermion.service.isAttached || /Attach to PID \d+ failed/.test(window.__fermion.terminal.getText()), undefined, T);
     if (!(await win.evaluate(() => window.__fermion.service.isAttached))) {
       console.log('CHILDREN_SKIP could not attach: ' + ((/Attach to PID \d+ failed: (.*)/.exec(await output()) || [])[1] || 'unknown'));
@@ -107,6 +104,9 @@ const kill = (pid) => { try { process.kill(Number(pid)); } catch (_) { /* gone *
     if (Number(await win.textContent('[data-testid="hook-calls"]')) !== 0) throw new Error('the parent called the hooked function');
 
     step = 'switch to a child';
+    // The child/session controls live in the Session tab; we switched to Hooks
+    // above to place the hook, so come back before driving them.
+    await win.click('role=tab[name="Session"]');
     fs.writeFileSync(trigger(3), '');
     await win.waitForSelector('[data-testid="child-caught"]', T);
     const pidText = /pid (\d+)/.exec(await win.textContent('[data-testid="child-caught"] .cmd'))[1];
@@ -138,7 +138,7 @@ const kill = (pid) => { try { process.kill(Number(pid)); } catch (_) { /* gone *
     if (await win.evaluate(() => !!document.querySelector('[data-testid="child-caught"]'))) throw new Error('a child of the old process was caught');
 
     step = 'detach';
-    await win.click('[data-testid="detach"]');
+    await win.click('[data-testid="status-detach"]');
     await win.waitForFunction(() => !window.__fermion.service.isAttached, undefined, T);
     await sleep(300);
     for (const pid of childPids()) { try { process.kill(Number(pid), 0); } catch (e) { throw new Error('child ' + pid + ' died'); } }

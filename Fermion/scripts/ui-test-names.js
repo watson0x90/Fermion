@@ -93,7 +93,7 @@ const NAME = 'fermion_named_here';
 
     step = 'after detaching and attaching again the name is still there';
     await sleep(600); // the set is saved a moment after a change
-    await win.click('[data-testid="detach"]');
+    await win.click('[data-testid="status-detach"]');
     await win.waitForFunction(() => /Attach to a process/.test(document.querySelector('[data-testid="inspector-panel"]').textContent) || !!document.querySelector('[data-testid="insp-bookmarks"][aria-selected="true"]'), undefined, T);
     await attach();
     await win.click('[data-testid="insp-code"]');

@@ -32,7 +32,7 @@ const CASES = [
     app.on('window', (page) => page.on('pageerror', (e) =>
       errors.push(page.url() + ' :: ' + String(e && e.message ? e.message : e))));
     const main = await app.firstWindow();
-    await main.waitForSelector('.monaco-editor', { timeout: 60000 });
+    await main.waitForSelector('.monaco-editor', { state: 'attached', timeout: 60000 });
     // Pick a dark theme so "the dialog follows the theme" is observable.
     await main.click('[data-testid="open-settings"]');
     await main.click('[data-testid="theme-Monokai"]');

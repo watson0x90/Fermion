@@ -193,7 +193,7 @@ const SETUP = String.raw`(function () {
     await win.fill('[data-testid="watch-address"]', buf);
     await win.click('[data-testid="watch-toggle"]');
     await win.waitForSelector('[data-testid="watch-status"]', T);
-    await win.click('[data-testid="detach"]');
+    await win.click('[data-testid="status-detach"]');
     await win.waitForFunction(() => !document.querySelector('[data-testid="watch-status"]'), undefined, T);
     await sleep(500);
     try { process.kill(target.pid, 0); } catch (_) { throw new Error('the target died'); }

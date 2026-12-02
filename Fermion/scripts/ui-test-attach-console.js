@@ -51,7 +51,7 @@ function killTarget(pid) {
     app = await electron.launch({ executablePath: electronPath, args: ['.', '--no-sandbox', '--user-data-dir=' + userDataDir], cwd: APP_DIR });
     const win = await app.firstWindow();
     await win.waitForSelector('.xterm', { timeout: 60000 });
-    await win.waitForSelector('.monaco-editor', { timeout: 60000 });
+    await win.waitForSelector('.monaco-editor', { state: 'attached', timeout: 60000 });
 
     const marker = 'ATTACH_CONSOLE_' + Date.now();
     await win.evaluate((c) => window.MonacoCodeEditor.setValue(c),

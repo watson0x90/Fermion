@@ -45,7 +45,7 @@ function killTarget(t) {
     await win.waitForFunction(() => !!window.MonacoCodeEditor, undefined, { timeout: 60000 });
 
     step = 'open tab';
-    await win.click('role=tab[name="Process tree"]');
+    await win.click('role=tab[name="Session"]');
     await win.waitForSelector('[data-testid="tree-panel"] [role="treeitem"]', { timeout: 30000 });
     const total = await win.evaluate(() => document.querySelectorAll('[role="treeitem"]').length);
     if (total < 5) throw new Error('suspiciously few processes listed: ' + total);

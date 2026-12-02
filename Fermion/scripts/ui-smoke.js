@@ -58,8 +58,11 @@ function launch(pageErrors) {
     // Monaco editor and the xterm terminal must actually mount. Allow a
     // generous timeout: a cold CI runner (especially macOS, where Gatekeeper
     // assesses the freshly ad-hoc signed app on first launch) can be slow.
-    await win.waitForSelector('.monaco-editor', { timeout: 60000 });
+    // The default tab is now Session, so switch to the Editor before asserting
+    // the editor is visible (it stays mounted-but-hidden behind other tabs).
     await win.waitForSelector('.xterm', { timeout: 60000 });
+    await win.click('role=tab[name="Editor"]');
+    await win.waitForSelector('.monaco-editor', { timeout: 60000 });
 
     // The editor handle must be reachable (tests + layout + frida-service
     // read window.MonacoCodeEditor).
@@ -127,6 +130,8 @@ function launch(pageErrors) {
     app = await launch(pageErrors);
     win = await app.firstWindow();
     await win.waitForLoadState('domcontentloaded');
+    await win.waitForSelector('.xterm', { timeout: 60000 });
+    await win.click('role=tab[name="Editor"]');
     await win.waitForSelector('.monaco-editor', { timeout: 60000 });
     await win.waitForFunction(() => !!window.MonacoCodeEditor, { timeout: 60000 });
     await new Promise((r) => setTimeout(r, 1500));

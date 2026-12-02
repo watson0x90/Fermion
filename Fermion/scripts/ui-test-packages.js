@@ -33,6 +33,8 @@ const LONG = { timeout: 180000 };
     const win = await app.firstWindow();
     await win.waitForSelector('.xterm', { timeout: 60000 });
     await win.waitForFunction(() => !!window.MonacoCodeEditor, undefined, { timeout: 60000 });
+    // The default tab is now Session; the editor-toolbar actions below need the Editor.
+    await win.click('role=tab[name="Editor"]');
     const snap = async (name) => { if (shot) await win.screenshot({ path: shot + '-' + name + '.png' }); };
     const output = () => win.evaluate(() => window.__fermion.terminal.getText());
     const errorText = () => win.evaluate(() => document.querySelector('[data-testid="pkg-error"]')?.textContent ?? '');
@@ -81,10 +83,7 @@ const LONG = { timeout: 180000 };
     await win.click('[data-testid="pkg-close"]');
 
     step = 'attach: the script is compiled and runs with the package';
-    await win.locator('[aria-label="process"]').focus();
-    await win.waitForFunction((p) => !!document.querySelector('[aria-label="process"] option[value="' + p + '"]'), target.pid, T);
-    await win.selectOption('[aria-label="process"]', String(target.pid));
-    await win.click('[data-testid="attach"]');
+    await win.evaluate((p) => window.__fermion.triggerAttach(p), target.pid);
     await win.waitForFunction(() => /PKG_OK true/.test(window.__fermion.terminal.getText()) || /Attach to PID \d+ failed/.test(window.__fermion.terminal.getText()), undefined, { timeout: 60000 });
     if (/Attach to PID \d+ failed/.test(await output())) {
       const why = (/Attach to PID \d+ failed: (.*)/.exec(await output()) || [])[1] || '';

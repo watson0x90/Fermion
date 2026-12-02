@@ -223,7 +223,7 @@ const SETUP = String.raw`(function () {
     await win.waitForFunction(() => /Tracking blocks of any size/.test(document.querySelector('[data-testid="heap-status"]')?.textContent ?? ''), undefined, T);
 
     step = 'detaching while tracking leaves the target running';
-    await win.click('[data-testid="detach"]');
+    await win.click('[data-testid="status-detach"]');
     await win.waitForFunction(() => !document.querySelector('[data-testid="heap-status"]'), undefined, T);
     await sleep(500);
     try { process.kill(target.pid, 0); } catch (_) { throw new Error('the target died'); }

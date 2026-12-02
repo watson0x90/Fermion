@@ -246,7 +246,7 @@ const shot = process.argv[2];
     if (again.text !== '2') throw new Error('REPL did not recover after a timeout: ' + JSON.stringify(again));
 
     step = 'detach';
-    await win.click('[data-testid="detach"]');
+    await win.click('[data-testid="status-detach"]');
     await win.waitForFunction(() => document.querySelector('[data-testid="repl-input"]').disabled, undefined, { timeout: 15000 });
 
     console.log('REPL_OK evaluate + objects + expandable values + persistence + errors + own scope + Output mirror + survives reload + history + Tab completion + help + editor Reload + Cancel + timeout recovery');
