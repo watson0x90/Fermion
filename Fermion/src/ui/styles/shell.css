@@ -71,8 +71,8 @@ button, input, select { font-family: inherit; }
 .rail .toggle { color: var(--faint); margin-bottom: 4px; }
 
 /* ---- session panel ---- */
-.session-panel { display: flex; flex-direction: column; gap: 14px; padding: 14px 14px 12px; }
-.session-tree { height: 60vh; min-height: 260px; flex: none; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.session-panel { display: flex; flex-direction: column; gap: 14px; padding: 14px 14px 12px; height: 100%; min-height: 0; box-sizing: border-box; }
+.session-tree { flex: 1 1 auto; min-height: 260px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .group { display: flex; flex-direction: column; gap: 8px; }
 .group h4 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .7px; text-transform: uppercase; color: var(--faint); }
 .field { display: flex; flex-direction: column; gap: 5px; }

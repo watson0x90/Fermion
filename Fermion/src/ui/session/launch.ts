@@ -46,7 +46,7 @@ export function pickReattach(procs: Proc[], target: { pid: number; name: string 
   const named = procs.filter((p) => p.name === target.name);
   if (named.length === 1) return { pid: named[0].pid, message: '' };
   if (!named.length) return { pid: null, message: `${target.name} is not running.` };
-  return { pid: null, message: `${named.length} processes are named ${target.name}: pick one in the Process list.` };
+  return { pid: null, message: `${named.length} processes are named ${target.name}: pick one in the process tree.` };
 }
 
 const ENDED: Record<string, string> = {

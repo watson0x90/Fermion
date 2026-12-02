@@ -232,7 +232,7 @@ test('attach again explains when the program is not running, or when several pro
   await waitFor(() => expect(screen.getByTestId('reconnect-note')).toHaveTextContent('notepad.exe is not running.'));
   (window as any).fermion.enumerateProcesses = async () => [{ pid: 1, name: 'notepad.exe' }, { pid: 2, name: 'notepad.exe' }];
   fireEvent.click(screen.getByTestId('reconnect'));
-  await waitFor(() => expect(screen.getByTestId('reconnect-note')).toHaveTextContent('2 processes are named notepad.exe: pick one in the Process list.'));
+  await waitFor(() => expect(screen.getByTestId('reconnect-note')).toHaveTextContent('2 processes are named notepad.exe: pick one in the process tree.'));
   expect(calls.filter((c) => c[0] === 'attach')).toEqual([]);
   fireEvent.click(screen.getByTestId('ended-dismiss'));
   expect(screen.queryByTestId('session-ended')).toBeNull();

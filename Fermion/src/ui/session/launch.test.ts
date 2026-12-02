@@ -29,7 +29,7 @@ test('pickReattach: a pid now used by another program is not taken for it; the o
 
 test('pickReattach: nothing or several of that name is left to the operator', () => {
   expect(pickReattach(PROCS, { pid: 999, name: 'gone.exe' })).toEqual({ pid: null, message: 'gone.exe is not running.' });
-  expect(pickReattach(PROCS, { pid: 999, name: 'b.exe' })).toEqual({ pid: null, message: '2 processes are named b.exe: pick one in the Process list.' });
+  expect(pickReattach(PROCS, { pid: 999, name: 'b.exe' })).toEqual({ pid: null, message: '2 processes are named b.exe: pick one in the process tree.' });
   // Without a name only the pid can be matched.
   expect(pickReattach(PROCS, { pid: 30, name: '' })).toEqual({ pid: 30, message: '' });
   expect(pickReattach(PROCS, { pid: 999, name: '' })).toEqual({ pid: null, message: 'Process 999 is no longer running.' });

@@ -13,7 +13,7 @@ export function StatusBar() {
   // a caught child blocks a frozen process, so it must never be hidden.
   // Conditions match the cards in SessionPanel.
   const cue =
-    s.children.length > 0 ? 'child waiting'
+    s.isAttached && s.children.length > 0 ? 'child waiting'
     : s.isAttached && s.suspendedPid !== null ? 'suspended'
     : !s.isAttached && s.ended && s.target ? 'session ended'
     : null;
