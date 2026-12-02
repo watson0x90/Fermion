@@ -68,11 +68,19 @@ async function captureNative() {
       await win.waitForFunction((k) => { const r = document.querySelectorAll('[data-testid="repl-result"]'); return r.length === k + 1 && !r[k].classList.contains('run'); }, n, { timeout: 30000 });
     };
 
-    // 1. Editor + Output, attached, with hook output streaming.
+    // 1. Editor + Output, attached, with hook output streaming. The default tab
+    // is now Session, so switch to the Editor for the hero shot.
     await win.evaluate((s) => window.MonacoCodeEditor.setValue(s), SCRIPT);
     await win.evaluate((p) => window.__fermion.triggerAttach(p), target.pid);
     await win.waitForFunction(() => (window.__fermion.terminal.getText().match(/CreateFileW/g) || []).length >= 6, undefined, { timeout: 30000 });
+    await win.click('role=tab[name="Editor"]');
     await shot('fermion-overview.png');
+
+    // 1b. The Session tab: the device bar, Spawn new, and the process tree as
+    // the target picker — the controls that used to live in the left sidebar.
+    await win.click('role=tab[name="Session"]');
+    await win.waitForSelector('[data-testid="tree-panel"]', { timeout: 20000 });
+    await shot('fermion-session.png');
 
     // 2. REPL: an expression, help, and Tab completion on offer.
     await win.click('role=tab[name="REPL"]');
