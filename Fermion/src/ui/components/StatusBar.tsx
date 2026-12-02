@@ -1,6 +1,10 @@
-import { useAppSelector } from '../store';
+import { useAppDispatch, useAppSelector } from '../store';
+import { sessionActions } from '../store/sessionSlice';
+import { reloadFromEditor } from '../sessionOps';
+import { Icon } from './Icon';
 
 export function StatusBar() {
+  const dispatch = useAppDispatch();
   const s = useAppSelector((st) => st.session);
   const count = useAppSelector((st) => st.output.count);
   const outputDetached = useAppSelector((st) => st.ui.outputDetached);
@@ -24,6 +28,28 @@ export function StatusBar() {
           Output detached · dock
         </button>
       )}
+      <button
+        className="s link"
+        data-testid="status-reload"
+        title="Reload the script from the editor"
+        disabled={!s.hasScript}
+        onClick={() => reloadFromEditor(dispatch)}
+      >
+        <Icon name="reload" size={13} />
+      </button>
+      <button
+        className="s link"
+        data-testid="status-detach"
+        title="Detach from the process"
+        disabled={!s.isAttached}
+        onClick={async () => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          await (window as any).fermion?.detach?.();
+          dispatch(sessionActions.detached('user'));
+        }}
+      >
+        <Icon name="stop" size={13} />
+      </button>
       <span className="s">{count} msgs</span>
     </div>
   );
