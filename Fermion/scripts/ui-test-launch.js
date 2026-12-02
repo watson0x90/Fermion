@@ -105,7 +105,9 @@ const kill = (pid) => { try { process.kill(Number(pid)); } catch (_) { /* gone *
     child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
     await sleep(800);
     let attachNote = 'attach again';
-    await win.evaluate((p) => window.__fermion.triggerAttach(p), child.pid);
+    // Attaching can be forbidden (CI ptrace limits); the failure is logged to
+    // Output and rethrown, so swallow it and let the isAttached check below skip.
+    try { await win.evaluate((p) => window.__fermion.triggerAttach(p), child.pid); } catch (_) { /* handled below */ }
     await win.waitForFunction((p) => (window.__fermion.service.isAttached && window.__fermion.service.currentPid === String(p))
       || /Attach to PID \d+ failed/.test(window.__fermion.terminal.getText()), child.pid, T);
     if (!(await win.evaluate(() => window.__fermion.service.isAttached))) {
