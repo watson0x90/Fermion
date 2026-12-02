@@ -263,3 +263,10 @@
 * .NET tab: a search with no category selected now returns nothing, matching the toggles, instead of quietly searching every category
 * .NET tab: the "Exported to ..." status message clears on the next action instead of lingering while you keep browsing
 * .NET tab: a search returning exactly the result cap is no longer labelled "truncated"
+
+-= Fermion v2.1.8 =-
+
+* Session: the device and process pickers, Spawn new and the live-session notices (caught children, a suspended process's Resume, why a session ended) move into a single Session tab, and the always-on left sidebar is gone, giving the editor more width
+* Session: the process tree is now the primary way to pick a target -- attach from a row -- replacing the separate Process dropdown
+* Status bar: Reload and Detach live here now, reachable from every tab, with a cue that lights when a caught child, a suspended process or an ended session needs you (click it to open the Session tab)
+* Docs: README and wiki updated for the new layout, with regenerated screenshots and a Session-tab shot
