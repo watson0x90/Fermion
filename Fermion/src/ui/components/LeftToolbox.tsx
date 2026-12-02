@@ -14,7 +14,7 @@ const TABS: { id: ToolboxTab; label: string; icon: IconName }[] = [
   { id: 'repl', label: 'REPL', icon: 'play' },
   { id: 'hooks', label: 'Hooks', icon: 'hook' },
   { id: 'graph', label: 'Graph', icon: 'graph' },
-  { id: 'tree', label: 'Process tree', icon: 'tree' },
+  { id: 'session', label: 'Session', icon: 'tree' },
   { id: 'inspector', label: 'Inspector', icon: 'inspect' },
   { id: 'dotnet', label: '.NET', icon: 'dotnet' },
 ];
@@ -29,7 +29,7 @@ const PANELS: { id: ToolboxTab; el: JSX.Element }[] = [
   { id: 'repl', el: <ReplPanel /> },
   { id: 'hooks', el: <HooksPanel /> },
   { id: 'graph', el: <GraphPanel /> },
-  { id: 'tree', el: <ProcessTreePanel /> },
+  { id: 'session', el: <ProcessTreePanel /> },
   { id: 'inspector', el: <InspectorPanel /> },
   { id: 'dotnet', el: <DotNetPanel /> },
 ];

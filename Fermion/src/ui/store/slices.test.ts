@@ -68,7 +68,7 @@ test('uiSlice: setOutputDetached tracks whether Output lives in its own window',
 
 test('uiSlice: setActiveTab + setTheme + toggleRail/Settings', () => {
   let s = uiReducer(undefined, { type: '@@init' });
-  expect(s.activeTab).toBe('editor');
+  expect(s.activeTab).toBe('session');
   expect(s.theme).toBe('Kuroir'); // default = original Fermion
   s = uiReducer(s, uiActions.setActiveTab('graph'));
   expect(s.activeTab).toBe('graph');

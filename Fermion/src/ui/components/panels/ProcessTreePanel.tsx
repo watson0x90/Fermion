@@ -12,7 +12,7 @@ const api = () => (window as any).fermion;
 // attached process is highlighted; "Only ancestry" narrows the tree to its line.
 export function ProcessTreePanel() {
   const dispatch = useAppDispatch();
-  const active = useAppSelector((s) => s.ui.activeTab === 'tree');
+  const active = useAppSelector((s) => s.ui.activeTab === 'session');
   const deviceId = useAppSelector((s) => s.session.deviceId);
   const isAttached = useAppSelector((s) => s.session.isAttached);
   const currentPid = useAppSelector((s) => s.session.currentPid);

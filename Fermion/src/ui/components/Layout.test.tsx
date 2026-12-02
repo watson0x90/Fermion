@@ -29,7 +29,7 @@ test('Layout renders the 6 toolbox tabs, Output, and status bar; clicking a tab 
       <Layout />
     </Provider>,
   );
-  for (const label of ['Editor', 'REPL', 'Hooks', 'Graph', 'Process tree', 'Inspector', '.NET']) {
+  for (const label of ['Editor', 'REPL', 'Hooks', 'Graph', 'Session', 'Inspector', '.NET']) {
     expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
   }
   expect(screen.getByTestId('output-pane')).toBeInTheDocument();

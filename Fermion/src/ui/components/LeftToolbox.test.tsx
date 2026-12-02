@@ -24,7 +24,7 @@ function renderToolbox() {
 test('all toolbox panels stay mounted regardless of the active tab', () => {
   renderToolbox();
   // Default active tab is Editor, yet every panel slot is present in the DOM.
-  for (const id of ['editor', 'repl', 'hooks', 'graph', 'tree', 'inspector', 'dotnet']) {
+  for (const id of ['editor', 'repl', 'hooks', 'graph', 'session', 'inspector', 'dotnet']) {
     expect(screen.getByTestId(`panel-${id}`)).toBeInTheDocument();
   }
 });
