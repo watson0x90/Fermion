@@ -6,7 +6,7 @@ import { ReplPanel } from './panels/ReplPanel';
 import { HooksPanel } from './panels/HooksPanel';
 import { InspectorPanel } from './panels/InspectorPanel';
 import { DotNetPanel } from './panels/DotNetPanel';
-import { ProcessTreePanel } from './panels/ProcessTreePanel';
+import { SessionPanel } from './panels/SessionPanel';
 import { Icon, IconName } from './Icon';
 
 const TABS: { id: ToolboxTab; label: string; icon: IconName }[] = [
@@ -21,7 +21,7 @@ const TABS: { id: ToolboxTab; label: string; icon: IconName }[] = [
 
 // Every panel stays MOUNTED; only the active one is visible (inactive ones are
 // `hidden`). The Editor's Monaco instance is referenced globally via
-// window.MonacoCodeEditor by the always-visible Session sidebar + Graph panel,
+// window.MonacoCodeEditor by the Session panel + Graph panel,
 // and unmounting it on a tab switch would dangle that handle to a disposed
 // editor (and lose the user's script) — so panels are hidden, never unmounted.
 const PANELS: { id: ToolboxTab; el: JSX.Element }[] = [
@@ -29,7 +29,7 @@ const PANELS: { id: ToolboxTab; el: JSX.Element }[] = [
   { id: 'repl', el: <ReplPanel /> },
   { id: 'hooks', el: <HooksPanel /> },
   { id: 'graph', el: <GraphPanel /> },
-  { id: 'session', el: <ProcessTreePanel /> },
+  { id: 'session', el: <SessionPanel /> },
   { id: 'inspector', el: <InspectorPanel /> },
   { id: 'dotnet', el: <DotNetPanel /> },
 ];

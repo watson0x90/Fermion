@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { TitleBar } from './TitleBar';
 import { Rail } from './Rail';
-import { Sidebar } from './Sidebar';
 import { LeftToolbox } from './LeftToolbox';
 import { OutputPane } from './OutputPane';
 import { StatusBar } from './StatusBar';
@@ -14,8 +13,8 @@ import { usePrefs } from '../store/prefsSlice';
 import { savePrefs, applyPrefs, limitsOf } from '../prefs';
 import '../styles/shell.css';
 
-// The A/L1 frame: title bar on top; then [activity rail | Session sidebar |
-// toolbox | Output]; status bar at the bottom. While Output is detached into its
+// The A/L1 frame: title bar on top; then [activity rail | toolbox |
+// Output]; status bar at the bottom. While Output is detached into its
 // own window, its column is dropped and the toolbox takes the freed width.
 export function Layout() {
   useKeybinds(); // Ctrl-S/O/T, Alt-C, F5/Ctrl-R prevention
@@ -39,7 +38,6 @@ export function Layout() {
       <TitleBar />
       <div className="body">
         <Rail />
-        <Sidebar />
         <LeftToolbox />
         <OutputPane />
         <Settings />

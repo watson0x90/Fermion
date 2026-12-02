@@ -1,27 +1,26 @@
 import { useEffect, useState } from 'react';
-import { useAppDispatch, useAppSelector } from '../store';
-import { sessionActions } from '../store/sessionSlice';
-import { attachAndLoad, reloadFromEditor, spawnAndLoad, resumeSpawned, reconnect, setChildGating, releaseChild, switchToChild } from '../sessionOps';
-import { endedText, envCount, parseEnv, targetLabel, childCommand, isFork, ChildInfo } from '../session/launch';
-import { writeTerminal } from '../bridge';
-import { Icon } from './Icon';
+import { useAppDispatch, useAppSelector } from '../../store';
+import { sessionActions } from '../../store/sessionSlice';
+import { spawnAndLoad, resumeSpawned, reconnect, setChildGating, releaseChild, switchToChild } from '../../sessionOps';
+import { endedText, envCount, parseEnv, targetLabel, childCommand, isFork, ChildInfo } from '../../session/launch';
+import { writeTerminal } from '../../bridge';
+import { Icon } from '../Icon';
+import { ProcessTreePanel } from './ProcessTreePanel';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const api = () => (window as any).fermion;
+const NO_HOOKS: never[] = []; // stable, so the selector does not return a fresh array each time
 
 interface Dev { id: string; name: string }
-interface Proc { pid: number; name: string }
 
-// Session sidebar: device + process pickers, Attach/Reload/Detach, Spawn.
-// Replaces the device/proc/instrument pop-up windows. Drives window.fermion
-// directly (the IPC boundary is unchanged) and mirrors state into the store.
-export function SessionControls() {
+// The Session tab: device, spawn, live-session notices (child catching,
+// suspended, ended) and the process tree as the attach picker. Reload/Detach
+// live in the status bar. Drives window.fermion directly (the IPC boundary is
+// unchanged) and mirrors state into the store.
+export function SessionPanel() {
   const dispatch = useAppDispatch();
   const isAttached = useAppSelector((s) => s.session.isAttached);
-  const hasScript = useAppSelector((s) => s.session.hasScript);
   const [devices, setDevices] = useState<Dev[]>([]);
-  const [procs, setProcs] = useState<Proc[]>([]);
-  const [pid, setPid] = useState('');
   const [spawnPath, setSpawnPath] = useState('');
   const [spawnArgs, setSpawnArgs] = useState('');
   const [spawnEnv, setSpawnEnv] = useState('');
@@ -33,7 +32,7 @@ export function SessionControls() {
   const target = useAppSelector((s) => s.session.target);
   const ended = useAppSelector((s) => s.session.ended);
   const suspendedPid = useAppSelector((s) => s.session.suspendedPid);
-  const hooks = useAppSelector((s) => s.hooks?.hooks ?? []);
+  const hooks = useAppSelector((s) => s.hooks?.hooks ?? NO_HOOKS);
   const childGating = useAppSelector((s) => s.session.childGating);
   const children = useAppSelector((s) => s.session.children);
   const [childSuspended, setChildSuspended] = useState(false);
@@ -57,7 +56,6 @@ export function SessionControls() {
   const deviceId = useAppSelector((s) => s.session.deviceId);
 
   const loadDevices = () => api()?.enumerateDevices?.().then(setDevices);
-  const loadProcs = () => api()?.enumerateProcesses?.().then((p: Proc[]) => setProcs([...p].sort((a, b) => a.pid - b.pid)));
   useEffect(() => { loadDevices(); }, []);
 
   const onDevice = async (id: string) => {
@@ -87,15 +85,6 @@ export function SessionControls() {
     }
   };
 
-  const onAttach = async () => {
-    if (!pid) return;
-    await attachAndLoad(dispatch, Number(pid), procs.find((p) => String(p.pid) === pid)?.name ?? ''); // shared with the Process tree
-  };
-  const onReload = () => reloadFromEditor(dispatch);
-  const onDetach = async () => {
-    await api().detach();
-    dispatch(sessionActions.detached('user'));
-  };
   const envError = parseEnv(spawnEnv).error;
   const optionsSet = envCount(spawnEnv) + (spawnCwd.trim() ? 1 : 0) + (spawnSuspended ? 1 : 0);
   const onSpawn = async () => {
@@ -120,9 +109,9 @@ export function SessionControls() {
   };
 
   return (
-    <div className="session">
+    <div className="session-panel">
       <div className="group">
-        <h4>Session</h4>
+        <h4>Device</h4>
         <div className="field">
           <label>Device</label>
           <select className="sel" aria-label="device" value={deviceId} onChange={(e) => onDevice(e.target.value)}>
@@ -141,21 +130,6 @@ export function SessionControls() {
             />
             <button className="iconbtn" data-testid="remote-connect" title="Connect to this frida-server" disabled={!remote.trim() || connecting} onClick={onRemote}><Icon name="plus" size={15} /></button>
           </div>
-        </div>
-        <div className="field">
-          <label>Process</label>
-          <div className="row">
-            <select className="sel" aria-label="process" value={pid} onFocus={loadProcs} onChange={(e) => setPid(e.target.value)}>
-              <option value="">select process…</option>
-              {procs.map((p) => <option key={p.pid} value={p.pid}>{p.name} · {p.pid}</option>)}
-            </select>
-            <button className="iconbtn" title="Refresh processes" onClick={loadProcs}><Icon name="refresh" size={15} /></button>
-          </div>
-        </div>
-        <div className="btns">
-          <button className="btn primary" data-testid="attach" onClick={onAttach} disabled={isAttached}><Icon name="play" size={13} />Attach</button>
-          <button className="btn ghost" data-testid="reload" onClick={onReload} disabled={!hasScript}><Icon name="reload" size={13} />Reload</button>
-          <button className="btn ghost" data-testid="detach" onClick={onDetach} disabled={!isAttached}><Icon name="stop" size={13} />Detach</button>
         </div>
         <label className="chk" title="Hold any process the attached process starts, before it runs, so you can move the session to it. Catching stops when you switch it off or the session ends, and held processes are then let run.">
           <input type="checkbox" data-testid="child-gating" checked={childGating} onChange={(e) => setChildGating(dispatch, e.target.checked, isAttached)} />Catch child processes
@@ -230,6 +204,7 @@ export function SessionControls() {
         )}
         <button className="btn wide" data-testid="spawn" onClick={onSpawn} disabled={!spawnPath.trim() || isAttached || busy || !!envError}><Icon name="play" size={14} />{spawnSuspended ? 'Spawn suspended' : 'Spawn'}</button>
       </div>
+      <div className="session-tree"><ProcessTreePanel /></div>
     </div>
   );
 }

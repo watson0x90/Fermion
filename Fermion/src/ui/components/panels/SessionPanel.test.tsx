@@ -1,14 +1,15 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import session from '../store/sessionSlice';
-import output from '../store/outputSlice';
-import ui from '../store/uiSlice';
-import { setTerminalSink } from '../bridge';
-import { SessionControls } from './SessionControls';
+import session from '../../store/sessionSlice';
+import output from '../../store/outputSlice';
+import ui, { uiActions } from '../../store/uiSlice';
+import hooksReducer, { hooksActions } from '../../store/hooksSlice';
+import { setTerminalSink } from '../../bridge';
+import { SessionPanel } from './SessionPanel';
 
 function makeStore() {
-  return configureStore({ reducer: { session, output, ui } });
+  return configureStore({ reducer: { session, output, ui, hooks: hooksReducer } });
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -26,24 +27,9 @@ beforeEach(() => {
   };
 });
 
-test('selecting a process + Attach drives attach + loadScript(editor value)', async () => {
-  const store = makeStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
-  const procSel = screen.getByLabelText('process');
-  fireEvent.focus(procSel); // loads processes
-  await waitFor(() => expect(screen.getByText('notepad.exe · 4821')).toBeInTheDocument());
-  fireEvent.change(procSel, { target: { value: '4821' } });
-  fireEvent.click(screen.getByText('Attach'));
-  await waitFor(() => expect(calls).toEqual([
-    ['attach', 4821],
-    ['loadScript', 'SCRIPT'],
-  ]));
-  expect(store.getState().session.isAttached).toBe(true);
-});
-
 test('device change calls setDevice and updates the store', async () => {
   const store = makeStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   await waitFor(() => expect(screen.getByText('local')).toBeInTheDocument());
   fireEvent.change(screen.getByLabelText('device'), { target: { value: 'local' } });
   await waitFor(() => expect(calls).toContainEqual(['setDevice', 'local']));
@@ -60,7 +46,7 @@ test('a remote frida-server can be added by host:port and becomes the selected d
     devices = [...devices, { id: 'socket@192.168.1.20:27042', name: '192.168.1.20:27042' }];
     return 'socket@192.168.1.20:27042';
   };
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   await waitFor(() => expect(screen.getByText('local')).toBeInTheDocument());
 
   expect(screen.getByTestId('remote-connect')).toBeDisabled(); // nothing typed
@@ -78,7 +64,7 @@ test('Enter in the remote box connects; a failure is reported in Output and the 
   setTerminalSink({ write: (k: string, t: string) => { lines.push(k + ' ' + t); } });
   const store = makeStore();
   (window as any).fermion.setDevice = async () => { throw new Error('unable to connect to remote frida-server'); };
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   const box = screen.getByLabelText('remote device');
   fireEvent.change(box, { target: { value: '10.0.0.9' } });
   fireEvent.keyDown(box, { key: 'Enter' });
@@ -91,7 +77,7 @@ test('Enter in the remote box connects; a failure is reported in Output and the 
 test('the device picker shows the device the session is on', async () => {
   const store = makeStore();
   (window as any).fermion.enumerateDevices = async () => [{ id: 'local', name: 'Local' }, { id: 'usb1', name: 'Pixel' }];
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   await waitFor(() => expect(screen.getByText('usb1')).toBeInTheDocument());
   fireEvent.change(screen.getByLabelText('device'), { target: { value: 'usb1' } });
   await waitFor(() => expect(store.getState().session.deviceId).toBe('usb1'));
@@ -100,9 +86,8 @@ test('the device picker shows the device the session is on', async () => {
 
 // ---- launch options, suspended start, session end + reconnect ----
 import { act, within } from '@testing-library/react';
-import { sessionActions } from '../store/sessionSlice';
-import hooksReducer, { hooksActions } from '../store/hooksSlice';
-import { hookFromTarget } from '../hooking/model';
+import { sessionActions } from '../../store/sessionSlice';
+import { hookFromTarget } from '../../hooking/model';
 
 function fullStore() {
   return configureStore({ reducer: { session, output, ui, hooks: hooksReducer } });
@@ -122,7 +107,7 @@ beforeEach(() => { lines.length = 0; setTerminalSink({ write: (k: string, t: str
 test('Spawn with no options spawns, loads the script, then resumes', async () => {
   withSpawn();
   const store = fullStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   expect(screen.getByTestId('spawn')).toBeDisabled();
   fireEvent.change(screen.getByLabelText('spawn path'), { target: { value: 'C:/app.exe' } });
   fireEvent.change(screen.getByLabelText('spawn args'), { target: { value: '--in "a b.txt"' } });
@@ -135,7 +120,7 @@ test('Spawn with no options spawns, loads the script, then resumes', async () =>
 test('Spawn options: environment and working directory are sent; the toggle counts what is set', async () => {
   withSpawn();
   const store = fullStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   expect(screen.queryByLabelText('environment')).toBeNull();
   fireEvent.click(screen.getByTestId('spawn-options-toggle'));
   fireEvent.change(screen.getByLabelText('spawn path'), { target: { value: 'C:/app.exe' } });
@@ -148,7 +133,8 @@ test('Spawn options: environment and working directory are sent; the toggle coun
 
 test('Spawn options: an environment line that is not NAME=value blocks the spawn and says which line', async () => {
   withSpawn();
-  render(<Provider store={fullStore()}><SessionControls /></Provider>);
+  render(<Provider store={fullStore()}><SessionPanel /></Provider>);
+  await screen.findByText('local'); // let the device list settle
   fireEvent.click(screen.getByTestId('spawn-options-toggle'));
   fireEvent.change(screen.getByLabelText('spawn path'), { target: { value: 'C:/app.exe' } });
   fireEvent.change(screen.getByLabelText('environment'), { target: { value: 'DEBUG=1\nnot a variable' } });
@@ -160,7 +146,7 @@ test('Spawn options: an environment line that is not NAME=value blocks the spawn
 test('Start suspended: the program is left suspended until Resume is pressed', async () => {
   withSpawn();
   const store = fullStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   fireEvent.click(screen.getByTestId('spawn-options-toggle'));
   fireEvent.change(screen.getByLabelText('spawn path'), { target: { value: 'C:/app.exe' } });
   fireEvent.click(screen.getByTestId('spawn-suspended'));
@@ -178,7 +164,7 @@ test('hooks are placed before a spawned program is resumed', async () => {
   withSpawn();
   const store = fullStore();
   store.dispatch(hooksActions.added(hookFromTarget({ name: 'k!f', module: 'k', offset: 16, address: '0x10' }, 'h1')));
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   fireEvent.change(screen.getByLabelText('spawn path'), { target: { value: 'C:/app.exe' } });
   fireEvent.click(screen.getByTestId('spawn'));
   await waitFor(() => expect(calls[calls.length - 1]).toEqual(['resume', 777]));
@@ -191,7 +177,7 @@ test('hooks are placed before a spawned program is resumed', async () => {
 test('a spawn that fails is reported, and a process that was started is not left frozen', async () => {
   const f = withSpawn();
   f.loadScript = async () => { throw new Error("Error invoking remote method 'fermion:invoke': Error: script error: boom"); };
-  render(<Provider store={fullStore()}><SessionControls /></Provider>);
+  render(<Provider store={fullStore()}><SessionPanel /></Provider>);
   fireEvent.change(screen.getByLabelText('spawn path'), { target: { value: 'C:/app.exe' } });
   fireEvent.click(screen.getByTestId('spawn'));
   await waitFor(() => expect(lines).toContain('ERR [!] Spawn failed: script error: boom'));
@@ -202,7 +188,7 @@ test('a program that cannot be started at all is reported, and there is nothing 
   const f = withSpawn();
   f.spawn = async () => { throw new Error('unable to find executable'); };
   const store = fullStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   fireEvent.change(screen.getByLabelText('spawn path'), { target: { value: 'C:/nope.exe' } });
   fireEvent.click(screen.getByTestId('spawn'));
   await waitFor(() => expect(lines).toContain('ERR [!] Spawn failed: unable to find executable'));
@@ -211,17 +197,15 @@ test('a program that cannot be started at all is reported, and there is nothing 
   expect(store.getState().session.target).toBeNull();
 });
 
-test('when a session ends, the sidebar says why and offers to attach again', async () => {
+test('when a session ends, the panel says why and offers to attach again', async () => {
   withSpawn();
   const store = fullStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   expect(screen.queryByTestId('session-ended')).toBeNull();
-  const procSel = screen.getByLabelText('process');
-  fireEvent.focus(procSel);
-  await waitFor(() => expect(screen.getByText('notepad.exe · 4821')).toBeInTheDocument());
-  fireEvent.change(procSel, { target: { value: '4821' } });
-  fireEvent.click(screen.getByTestId('attach'));
-  await waitFor(() => expect(store.getState().session.target).toEqual({ kind: 'attach', pid: 4821, name: 'notepad.exe' }));
+  act(() => {
+    store.dispatch(sessionActions.sessionStarted({ kind: 'attach', pid: 4821, name: 'notepad.exe' }));
+    store.dispatch(sessionActions.syncState({ isAttached: true, currentPid: '4821' }));
+  });
   act(() => { store.dispatch(sessionActions.detached('process-terminated')); });
   const note = screen.getByTestId('session-ended');
   expect(note).toHaveTextContent('The process exited. Last session: notepad.exe (pid 4821).');
@@ -237,7 +221,7 @@ test('when a session ends, the sidebar says why and offers to attach again', asy
 test('attach again explains when the program is not running, or when several processes share its name', async () => {
   withSpawn();
   const store = fullStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   act(() => {
     store.dispatch(sessionActions.sessionStarted({ kind: 'attach', pid: 4821, name: 'notepad.exe' }));
     store.dispatch(sessionActions.syncState({ isAttached: true, currentPid: '4821' }));
@@ -257,7 +241,7 @@ test('attach again explains when the program is not running, or when several pro
 test('a spawned session that ends offers to spawn the same program the same way', async () => {
   withSpawn();
   const store = fullStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   fireEvent.click(screen.getByTestId('spawn-options-toggle'));
   fireEvent.change(screen.getByLabelText('spawn path'), { target: { value: 'C:\\Tools\\app.exe' } });
   fireEvent.change(screen.getByLabelText('spawn args'), { target: { value: '-v' } });
@@ -272,15 +256,15 @@ test('a spawned session that ends offers to spawn the same program the same way'
   await waitFor(() => expect(calls[0]).toEqual(['spawn', 'C:\\Tools\\app.exe', '-v', { env: { DEBUG: '1' } }]));
 });
 
-test('Detach is remembered as the operator\'s own doing, and still offers to attach again', async () => {
+test('A detach is remembered as the operator\'s own doing, and still offers to attach again', async () => {
   withSpawn();
   const store = fullStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   act(() => {
     store.dispatch(sessionActions.sessionStarted({ kind: 'attach', pid: 4821, name: 'notepad.exe' }));
     store.dispatch(sessionActions.syncState({ isAttached: true, currentPid: '4821' }));
   });
-  fireEvent.click(screen.getByTestId('detach'));
+  act(() => { store.dispatch(sessionActions.detached('user')); });
   await waitFor(() => expect(screen.getByTestId('session-ended')).toHaveTextContent('You detached.'));
 });
 
@@ -303,7 +287,7 @@ function attachedStore() {
 test('Catch child processes switches catching on and off for the attached process', async () => {
   withChildren();
   const store = attachedStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   const box = screen.getByTestId('child-gating') as HTMLInputElement;
   expect(box.checked).toBe(false);
   fireEvent.click(box);
@@ -316,7 +300,7 @@ test('Catch child processes switches catching on and off for the attached proces
 test('the preference set before attaching is applied when a session starts', async () => {
   withChildren();
   const store = fullStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   fireEvent.click(screen.getByTestId('child-gating'));
   expect(calls).toEqual([]); // nothing to gate yet
   act(() => { store.dispatch(sessionActions.syncState({ isAttached: true, currentPid: '4821' })); });
@@ -327,7 +311,7 @@ test('catching that cannot be started is reported and the box is cleared', async
   const f = withChildren();
   f.setChildGating = async () => { throw new Error("Error invoking remote method 'fermion:invoke': Error: not supported"); };
   const store = attachedStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   fireEvent.click(screen.getByTestId('child-gating'));
   await waitFor(() => expect(lines).toContain('ERR [!] Could not start catching child processes: not supported'));
   expect(store.getState().session.childGating).toBe(false);
@@ -336,7 +320,7 @@ test('catching that cannot be started is reported and the box is cleared', async
 test('a caught child is shown with its command line; Let it run resumes it', async () => {
   withChildren();
   const store = attachedStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   expect(screen.queryByTestId('child-caught')).toBeNull();
   act(() => { store.dispatch(sessionActions.childCaught(CHILD)); });
   const note = screen.getByTestId('child-caught');
@@ -353,7 +337,7 @@ test('Switch to it moves the session: hooks and the script go in before the chil
   store.dispatch(hooksActions.added(hookFromTarget({ name: 'k!f', module: 'k', offset: 16, address: '0x10' }, 'h1')));
   store.dispatch(hooksActions.patched({ id: 'h1', status: 'on' })); // placed in the parent
   store.dispatch(sessionActions.childGatingSet(true));
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   await waitFor(() => expect(calls).toEqual([['setChildGating', true]]));
   calls.length = 0;
   act(() => { store.dispatch(sessionActions.childCaught(CHILD)); store.dispatch(sessionActions.childCaught({ ...CHILD, pid: 201 })); });
@@ -376,7 +360,7 @@ test('Switch to it moves the session: hooks and the script go in before the chil
 test('Keep it suspended leaves the child waiting for Resume after the switch', async () => {
   withChildren();
   const store = attachedStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   act(() => { store.dispatch(sessionActions.childCaught(CHILD)); });
   fireEvent.click(screen.getByTestId('child-suspended'));
   fireEvent.click(screen.getByTestId('child-switch'));
@@ -390,7 +374,7 @@ test('a switch that fails after the session moved does not leave the child froze
   const f = withChildren();
   f.loadScript = async () => { throw new Error('script error: boom'); };
   const store = attachedStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   act(() => { store.dispatch(sessionActions.childCaught(CHILD)); });
   fireEvent.click(screen.getByTestId('child-switch'));
   await waitFor(() => expect(lines).toContain('ERR [!] Could not switch to child 200: script error: boom'));
@@ -401,7 +385,7 @@ test('a switch main refuses leaves the session where it was', async () => {
   const f = withChildren();
   f.resolveChild = async () => { throw new Error('No caught child with pid 200'); };
   const store = attachedStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
   act(() => { store.dispatch(sessionActions.childCaught(CHILD)); });
   fireEvent.click(screen.getByTestId('child-switch'));
   await waitFor(() => expect(lines).toContain('ERR [!] Could not switch to child 200: No caught child with pid 200'));
@@ -410,12 +394,21 @@ test('a switch main refuses leaves the session where it was', async () => {
   expect(screen.queryByTestId('child-caught')).toBeNull();
 });
 
-test('caught children disappear when the session ends', () => {
+test('caught children disappear when the session ends', async () => {
   withChildren();
   const store = attachedStore();
-  render(<Provider store={store}><SessionControls /></Provider>);
+  render(<Provider store={store}><SessionPanel /></Provider>);
+  await screen.findByText('local'); // let the device list settle
   act(() => { store.dispatch(sessionActions.childCaught(CHILD)); });
   act(() => { store.dispatch(sessionActions.detached('process-terminated')); });
   expect(screen.queryByTestId('child-caught')).toBeNull();
   expect(store.getState().session.children).toEqual([]);
+});
+
+test('the process tree is embedded as the picker', async () => {
+  const store = makeStore();
+  store.dispatch(uiActions.setActiveTab('session'));
+  render(<Provider store={store}><SessionPanel /></Provider>);
+  expect(screen.getByTestId('tree-panel')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByTestId('tree-count')).not.toHaveTextContent('loading'));
 });
