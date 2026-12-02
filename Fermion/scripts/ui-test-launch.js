@@ -96,7 +96,7 @@ const kill = (pid) => { try { process.kill(Number(pid)); } catch (_) { /* gone *
     if (!(await waitFile(outFile))) throw new Error('Spawn again did not run the program');
     const again = JSON.parse(fs.readFileSync(outFile, 'utf8'));
     if (again.env !== 'hello world' || JSON.stringify(again.args) !== JSON.stringify(['--flag', 'two words'])) throw new Error('Spawn again lost its options: ' + JSON.stringify(again));
-    await win.click('[data-testid="detach"]');
+    await win.click('[data-testid="status-detach"]');
     await win.waitForFunction(() => /You detached\./.test(document.querySelector('[data-testid="session-ended"]')?.textContent ?? ''), undefined, T);
     kill(pids[1]);
     await win.click('[data-testid="ended-dismiss"]');
@@ -105,17 +105,14 @@ const kill = (pid) => { try { process.kill(Number(pid)); } catch (_) { /* gone *
     child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
     await sleep(800);
     let attachNote = 'attach again';
-    await win.locator('[aria-label="process"]').focus();
-    await win.waitForFunction((p) => !!document.querySelector('[aria-label="process"] option[value="' + p + '"]'), child.pid, T);
-    await win.selectOption('[aria-label="process"]', String(child.pid));
-    await win.click('[data-testid="attach"]');
+    await win.evaluate((p) => window.__fermion.triggerAttach(p), child.pid);
     await win.waitForFunction((p) => (window.__fermion.service.isAttached && window.__fermion.service.currentPid === String(p))
       || /Attach to PID \d+ failed/.test(window.__fermion.terminal.getText()), child.pid, T);
     if (!(await win.evaluate(() => window.__fermion.service.isAttached))) {
       attachNote = 'attach skipped (' + ((/Attach to PID \d+ failed: (.*)/.exec(await output()) || [])[1] || 'cannot attach').slice(0, 60) + ')';
     }
     if (attachNote === 'attach again') {
-      await win.click('[data-testid="detach"]');
+      await win.click('[data-testid="status-detach"]');
       await win.waitForSelector('[data-testid="session-ended"]', T);
       if ((await win.textContent('[data-testid="reconnect"]')).trim() !== 'Attach again') throw new Error('reconnect button: ' + await win.textContent('[data-testid="reconnect"]'));
       await win.click('[data-testid="reconnect"]');

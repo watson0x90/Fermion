@@ -170,7 +170,7 @@ const getHandler = async (win) => {
     await win.waitForFunction((n) => Number(document.querySelector('[data-testid="hook-calls"]').textContent.replace(/,/g, '')) > n, r1, T);
 
     step = 'detach keeps the hook';
-    await win.click('[data-testid="detach"]');
+    await win.click('[data-testid="status-detach"]');
     await win.waitForFunction(() => !window.__fermion.service.isAttached, undefined, T);
     await waitStatus(/^placed on attach$/);
     if (!/Your hooks are kept/.test(await text('hook-detached'))) throw new Error('no note about kept hooks');

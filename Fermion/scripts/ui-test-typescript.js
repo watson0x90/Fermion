@@ -48,6 +48,8 @@ const T = { timeout: 20000 };
     const win = await app.firstWindow();
     await win.waitForSelector('.xterm', { timeout: 60000 });
     await win.waitForFunction(() => !!window.MonacoCodeEditor, undefined, { timeout: 60000 });
+    // The default tab is now Session; the editor-toolbar actions below need the Editor.
+    await win.click('role=tab[name="Editor"]');
     const output = () => win.evaluate(() => window.__fermion.terminal.getText());
     const inOutput = (text) => win.waitForFunction((t) => window.__fermion.terminal.getText().includes(t), text, T);
     const count = async (text) => (await output()).split(text).length - 1;

@@ -35,6 +35,8 @@ async function launch() {
   const win = await app.firstWindow();
   await win.waitForSelector('.xterm', { timeout: 60000 });
   await win.waitForFunction(() => !!window.MonacoCodeEditor, undefined, { timeout: 60000 });
+  // The default tab is now Session; the editor-toolbar actions below need the Editor.
+  await win.click('role=tab[name="Editor"]');
   return { app, win };
 }
 

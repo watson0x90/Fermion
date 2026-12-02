@@ -392,7 +392,7 @@ const T = { timeout: 20000 };
     step = 'target unharmed + detach';
     const alive = await win.evaluate(() => window.fermion.evaluate('Process.id'));
     if (!alive.ok || alive.text !== String(target.pid)) throw new Error('target no longer answers: ' + JSON.stringify(alive));
-    await win.click('[data-testid="detach"]');
+    await win.click('[data-testid="status-detach"]');
     await win.waitForFunction(() => /Attach to a process/.test(document.querySelector('[data-testid="inspector-panel"]').textContent), undefined, T);
 
     console.log('INSPECT_OK modules + exports/imports + hex view + paging + memory write and revert (data, text, code) + unreadable address + text scan (' + status.trim() + ') + threads/registers/backtrace + follow (scope, filter, by module) + address menu + disassembly');
